@@ -1,0 +1,3012 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AnabulKu" />
+  <meta name="theme-color" content="#F6F8F6" />
+  <title>AnabulKu — Kartu Kesehatan & Kalender Anabul</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-sage: #F6F8F6;
+      --card-oat: #FAF8F5;
+      --accent-teal: #4A7C6F;
+      --accent-teal-dark: #376156;
+      --text-ink: #1F2926;
+      --text-muted: #667570;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #E5EBE7;
+      color: var(--text-ink);
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Bingkai iOS Mobile-First (430px di desktop, layar penuh di iPhone/Android) */
+    .app-frame {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      margin: 0 auto;
+      background-color: var(--bg-sage);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(31, 41, 38, 0.12);
+    }
+
+    /* Header iOS Translucent */
+    .ios-header {
+      padding: calc(var(--safe-top) + 12px) 16px 10px;
+      background: rgba(246, 248, 246, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(74, 124, 111, 0.1);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    /* Area Konten Utama yang Dapat Di-scroll */
+    .main-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 16px calc(var(--safe-bottom) + 92px);
+    }
+
+    .main-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Kartu Gaya Cupertino */
+    .ios-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      border: 1px solid rgba(74, 124, 111, 0.09);
+      box-shadow: 0 2px 10px rgba(31, 41, 38, 0.03);
+    }
+
+    .oat-card {
+      background: var(--card-oat);
+      border-radius: 20px;
+      border: 1px solid #EAE4DB;
+    }
+
+    /* Horizontal Pill Scroll */
+    .pill-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .pill-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Segmented Control iOS */
+    .segmented-ctrl {
+      display: grid;
+      background: #E8EFEA;
+      padding: 3px;
+      border-radius: 14px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      padding: 7px 6px;
+      border-radius: 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      transition: all 0.18s ease;
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: var(--text-ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Bottom Navigation Bar (5 Tab) */
+    .bottom-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(74, 124, 111, 0.12);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 8px 4px calc(var(--safe-bottom) + 6px);
+      z-index: 30;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      transition: transform 0.12s ease, color 0.15s ease;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.93);
+    }
+
+    .nav-btn.active {
+      color: var(--accent-teal);
+    }
+
+    /* Bottom Sheet Modal */
+    .modal-sheet {
+      width: 100%;
+      max-width: 430px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: #FFFFFF;
+      border-radius: 26px 26px 0 0;
+      padding: 14px 18px calc(var(--safe-bottom) + 22px);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.15);
+      animation: sheetUp 0.22s ease-out;
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    /* Toast Notification */
+    .toast-pill {
+      position: absolute;
+      top: calc(var(--safe-top) + 64px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(31, 41, 38, 0.92);
+      color: #FFFFFF;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    .toast-pill.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-frame" id="appFrame">
+    <!-- Toast Pill -->
+    <div id="toastPill" class="toast-pill">Tersimpan</div>
+
+    <!-- Top Header -->
+    <header class="ios-header">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-lg">🐾</span>
+            <h1 id="headerTitle" onclick="handleSecretSellerTap()" class="text-[19px] font-extrabold tracking-tight text-[#1F2926] truncate select-none cursor-pointer">AnabulKu</h1>
+            <span id="planHeaderBadge" onclick="openUpgradeProModal()" class="cursor-pointer text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156]">GRATIS</span>
+          </div>
+          <p id="headerSubtitle" class="text-[11px] font-medium text-[#667570] truncate">Kartu Kesehatan & Kalender Perawatan</p>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openCareBundleModal()" class="px-2.5 py-1.5 rounded-full bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] text-[11px] font-extrabold shadow-2xs" title="Bundel Panduan & Kalkulator">
+            🎁 Bundel
+          </button>
+          <button onclick="openCaregiverQuickSwitch()" id="activeCaregiverBtn" class="px-2.5 py-1.5 rounded-full bg-white border border-[#DCE2DF] text-[#1F2926] text-[11.5px] font-bold shadow-2xs">
+            🧑 Saya ▾
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="mainContent" class="main-scroll"></main>
+
+    <!-- Bottom 5-Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Navigasi Utama">
+      <button class="nav-btn active" data-tab="beranda" onclick="switchTab('beranda')">
+        <span class="text-[19px] leading-none">🏠</span>
+        <span>Beranda</span>
+      </button>
+      <button class="nav-btn" data-tab="kesehatan" onclick="switchTab('kesehatan')">
+        <span class="text-[19px] leading-none">🩺</span>
+        <span>Kesehatan</span>
+      </button>
+      <button class="nav-btn" data-tab="kalender" onclick="switchTab('kalender')">
+        <span class="text-[19px] leading-none">📅</span>
+        <span>Kalender</span>
+      </button>
+      <button class="nav-btn" data-tab="pengeluaran" onclick="switchTab('pengeluaran')">
+        <span class="text-[19px] leading-none">💳</span>
+        <span>Biaya</span>
+      </button>
+      <button class="nav-btn" data-tab="keluarga" onclick="switchTab('keluarga')">
+        <span class="text-[19px] leading-none">👨‍👩‍👧</span>
+        <span>Keluarga</span>
+      </button>
+    </nav>
+
+    <!-- Reusable Bottom Sheet Modal Backdrop -->
+    <div id="modalBackdrop" onclick="closeModal(event)" class="hidden fixed inset-0 bg-black/45 z-50 items-end justify-center">
+      <div id="modalSheet" class="modal-sheet"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. KONSTANTA, PENYIMPANAN LOKAL & DATA AWAL (SEED DEMO)
+       ========================================================================= */
+    const STORAGE_KEY = 'anabulku_freemium_v1';
+
+    const EXPENSE_CATEGORIES = [
+      { id: 'pakan', name: 'Makanan', icon: '🥣', color: '#4A7C6F' },
+      { id: 'pasir', name: 'Pasir & Kebersihan', icon: '🧹', color: '#6E9A8E' },
+      { id: 'vet', name: 'Dokter & Obat', icon: '🩺', color: '#D97757' },
+      { id: 'vaksin', name: 'Vaksin & Vitamin', icon: '💉', color: '#7C65B3' },
+      { id: 'grooming', name: 'Grooming', icon: '🛁', color: '#4B89AC' },
+      { id: 'aksesoris', name: 'Mainan & Aksesoris', icon: '🧶', color: '#C6923A' }
+    ];
+
+    const SYMPTOM_TAGS = [
+      'Muntah',
+      'Mata berair',
+      'Diare',
+      'Nafsu makan turun',
+      'Lemas',
+      'Bersin / Flu',
+      'Gatal / Jamur'
+    ];
+
+    /* Salt rahasia untuk menurunkan kode lisensi unik per email/No. WA pembeli */
+    const LICENSE_PEPPER = 'ANABULKU_PRO_2026_ID_9941_SALT';
+    /* SHA-256 Hash dari PIN default penjual ("202699") agar PIN polos tidak tertulis di HTML */
+    const DEFAULT_SELLER_PIN_HASH = '4f4c855972f8f8245420389b2f5920233f4a1994e6f18e546d22651c20b15d9d';
+    /* Link checkout resmi Lynk.id untuk seluruh pembeli baru */
+    const DEFAULT_CHECKOUT_URL = 'https://lynk.id/tilameo/o7km9xp42rjw/checkout';
+
+    function sha256Hex(str) {
+      const utf8 = unescape(encodeURIComponent(str));
+      const words = [];
+      for (let i = 0; i < utf8.length; i++) {
+        words[i >> 2] |= utf8.charCodeAt(i) << ((3 - (i % 4)) * 8);
+      }
+      const bitLen = utf8.length * 8;
+      words[bitLen >> 5] |= 0x80 << (24 - (bitLen % 32));
+      words[(((bitLen + 64) >> 9) << 4) + 15] = bitLen;
+
+      const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      let H = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+      ];
+
+      const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+      const w = new Array(64);
+
+      for (let i = 0; i < words.length; i += 16) {
+        for (let t = 0; t < 16; t++) w[t] = words[i + t] | 0;
+        for (let t = 16; t < 64; t++) {
+          const s0 = rotr(7, w[t - 15]) ^ rotr(18, w[t - 15]) ^ (w[t - 15] >>> 3);
+          const s1 = rotr(17, w[t - 2]) ^ rotr(19, w[t - 2]) ^ (w[t - 2] >>> 10);
+          w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+        }
+
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let t = 0; t < 64; t++) {
+          const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+          const ch = (e & f) ^ (~e & g);
+          const temp1 = (h + S1 + ch + K[t] + w[t]) | 0;
+          const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) | 0;
+
+          h = g; g = f; f = e; e = (d + temp1) | 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+        }
+
+        H = [
+          (H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c) | 0, (H[3] + d) | 0,
+          (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0
+        ];
+      }
+
+      return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+    }
+
+    function normalizeBuyerIdentity(raw) {
+      let clean = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
+      /* Jika input berupa nomor HP/WA Indonesia (08xxx atau +628xxx), samakan format ke 628xxx */
+      if (/^(\+62|62|0)8[0-9]{7,13}$/.test(clean)) {
+        clean = clean.replace(/^\+/, '');
+        if (clean.startsWith('0')) clean = '62' + clean.slice(1);
+      }
+      return clean;
+    }
+
+    function generateLicenseForIdentity(rawIdentity) {
+      const cleanId = normalizeBuyerIdentity(rawIdentity);
+      if (!cleanId) return '';
+      const digest = sha256Hex(`${cleanId}::${LICENSE_PEPPER}`).toUpperCase();
+      return `ABK-${digest.slice(0, 4)}-${digest.slice(4, 8)}-${digest.slice(8, 12)}`;
+    }
+
+    function getRelativeDate(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function createDefaultState() {
+      const today = getRelativeDate(0);
+      return {
+        isPro: false,
+        licenseEmail: '',
+        licenseCode: '',
+        sellerPinHash: DEFAULT_SELLER_PIN_HASH,
+        checkoutUrl: DEFAULT_CHECKOUT_URL,
+        activePetId: 'pet-1',
+        activeCaregiverId: 'cg-1',
+        monthlyBudget: 850000,
+        caregivers: [
+          { id: 'cg-1', name: 'Saya', role: 'Pemilik Utama', emoji: '🧑' },
+          { id: 'cg-2', name: 'Pasangan', role: 'Keluarga', emoji: '👩' }
+        ],
+        pets: [
+          {
+            id: 'pet-1',
+            name: 'Mochi',
+            species: 'Kucing',
+            breed: 'British Shorthair Mix',
+            gender: 'Jantan',
+            dob: '2024-06-15',
+            neutered: true,
+            allergies: 'Ayam mentah',
+            microchip: '90011800049218',
+            vetName: 'Klinik Hewan Sehat Bersama',
+            vetPhone: '6281234567890',
+            emoji: '🐱',
+            photo: ''
+          }
+        ],
+        weights: [
+          { id: 'w-1', petId: 'pet-1', date: getRelativeDate(-60), weight: 3.85, condition: 'Ideal', by: 'Saya' },
+          { id: 'w-2', petId: 'pet-1', date: getRelativeDate(-30), weight: 4.10, condition: 'Ideal', by: 'Saya' },
+          { id: 'w-3', petId: 'pet-1', date: getRelativeDate(-3), weight: 4.25, condition: 'Ideal', by: 'Pasangan' }
+        ],
+        vaccines: [
+          {
+            id: 'v-1',
+            petId: 'pet-1',
+            category: 'vaksin',
+            title: 'Vaksin Tricat (F3) Tahunan',
+            date: getRelativeDate(-340),
+            nextDate: getRelativeDate(12),
+            clinic: 'Klinik Hewan Sehat Bersama',
+            done: false,
+            by: 'Saya'
+          },
+          {
+            id: 'v-2',
+            petId: 'pet-1',
+            category: 'obat',
+            title: 'Obat Cacing Drontal Cat',
+            date: getRelativeDate(-85),
+            nextDate: getRelativeDate(5),
+            clinic: 'Rumah',
+            done: false,
+            by: 'Saya'
+          },
+          {
+            id: 'v-3',
+            petId: 'pet-1',
+            category: 'vaksin',
+            title: 'Vaksin Rabies',
+            date: getRelativeDate(-120),
+            nextDate: getRelativeDate(245),
+            clinic: 'Klinik Hewan Sehat Bersama',
+            done: true,
+            by: 'Saya'
+          }
+        ],
+        symptoms: [
+          {
+            id: 's-1',
+            petId: 'pet-1',
+            date: getRelativeDate(-2),
+            tags: ['Mata berair'],
+            severity: 'Ringan',
+            notes: 'Mata kanan sedikit berair pagi hari, sudah dibersihkan cairan NaCl.',
+            resolved: false,
+            by: 'Pasangan'
+          }
+        ],
+        expenses: [
+          {
+            id: 'e-1',
+            petId: 'ALL',
+            date: today,
+            category: 'pakan',
+            title: 'Dry Food Hair & Skin 2kg',
+            amount: 245000,
+            by: 'Saya'
+          },
+          {
+            id: 'e-2',
+            petId: 'ALL',
+            date: getRelativeDate(-2),
+            category: 'pasir',
+            title: 'Pasir Tofu Soya 2 Pack',
+            amount: 110000,
+            by: 'Pasangan'
+          },
+          {
+            id: 'e-3',
+            petId: 'pet-1',
+            date: getRelativeDate(-4),
+            category: 'vaksin',
+            title: 'Vitamin Bulu & Imun',
+            amount: 85000,
+            by: 'Saya'
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+        return {
+          ...def,
+          ...parsed,
+          checkoutUrl: (!parsed.checkoutUrl || parsed.checkoutUrl === 'https://lynk.id') ? DEFAULT_CHECKOUT_URL : parsed.checkoutUrl,
+          pets: Array.isArray(parsed.pets) && parsed.pets.length ? parsed.pets : def.pets,
+          caregivers: Array.isArray(parsed.caregivers) && parsed.caregivers.length ? parsed.caregivers : def.caregivers,
+          weights: Array.isArray(parsed.weights) ? parsed.weights : [],
+          vaccines: Array.isArray(parsed.vaccines) ? parsed.vaccines : [],
+          symptoms: Array.isArray(parsed.symptoms) ? parsed.symptoms : [],
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+        };
+      } catch (err) {
+        console.error('Gagal memuat state:', err);
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let currentTab = 'beranda';
+    let healthSubTab = 'berat';
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0..11
+    let selectedCalDate = getRelativeDate(0);
+    let calCategoryFilter = 'semua'; // semua | vaksin | obat | keluhan
+    let calDetailFilter = '';
+    let calPetFilter = 'current'; // current | all
+    let expensePetFilter = 'ALL_TX'; // ALL_TX | <petId>
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Memori browser penuh. Coba hapus foto berukuran besar.');
+      }
+    }
+
+    function isPro() {
+      return Boolean(state.isPro);
+    }
+
+    /* =========================================================================
+       2. FUNGSI UTILITAS & MODAL GLOBAL
+       ========================================================================= */
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatRupiah(num) {
+      const n = Math.round(Number(num) || 0);
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function formatDateIndo(dateStr) {
+      if (!dateStr) return '-';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+      return `${parseInt(parts[2], 10)} ${months[mIdx]} ${parts[0]}`;
+    }
+
+    function getDayNameIndo(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      return days[d.getDay()] || '';
+    }
+
+    function daysUntil(targetDateStr) {
+      if (!targetDateStr) return 0;
+      const today = new Date(getRelativeDate(0) + 'T00:00:00');
+      const target = new Date(targetDateStr + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function calculateAge(dobStr) {
+      if (!dobStr) return 'Umur belum diisi';
+      const dob = new Date(dobStr + 'T00:00:00');
+      const now = new Date();
+      if (isNaN(dob.getTime()) || dob > now) return 'Baru lahir';
+      let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+      if (now.getDate() < dob.getDate()) months -= 1;
+      months = Math.max(0, months);
+      const yrs = Math.floor(months / 12);
+      const remM = months % 12;
+      if (yrs === 0) return `${remM} bulan`;
+      if (remM === 0) return `${yrs} tahun`;
+      return `${yrs} thn ${remM} bln`;
+    }
+
+    function getActivePet() {
+      let pet = state.pets.find(p => p.id === state.activePetId);
+      if (!pet && state.pets.length > 0) {
+        pet = state.pets[0];
+        state.activePetId = pet.id;
+      }
+      return pet;
+    }
+
+    function getActiveCaregiver() {
+      let cg = state.caregivers.find(c => c.id === state.activeCaregiverId);
+      if (!cg && state.caregivers.length > 0) {
+        cg = state.caregivers[0];
+        state.activeCaregiverId = cg.id;
+      }
+      return cg || { id: 'cg-1', name: 'Saya', role: 'Pemilik Utama', emoji: '🧑' };
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastPill');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function copyTextSafe(text, successMsg = 'Disalin ke clipboard!') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Gagal menyalin teks.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const sheet = document.getElementById('modalSheet');
+      if (!backdrop || !sheet) return;
+      sheet.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal(event) {
+      if (event && event.target && event.currentTarget && event.target !== event.currentTarget) {
+        return;
+      }
+      const backdrop = document.getElementById('modalBackdrop');
+      const sheet = document.getElementById('modalSheet');
+      if (!backdrop) return;
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+      if (sheet) sheet.innerHTML = '';
+    }
+
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+
+    function openConfirmModal(title, message, confirmLabel, onConfirmFn, isDanger = true) {
+      window._pendingConfirmAction = onConfirmFn;
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <h3 class="text-[16px] font-extrabold text-[#1F2926] mb-1.5">${escHtml(title)}</h3>
+        <p class="text-[12.5px] text-[#667570] leading-relaxed mb-4">${escHtml(message)}</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="closeModal()" class="py-3 rounded-2xl bg-[#F6F8F6] font-bold text-[13px] text-[#1F2926]">Batal</button>
+          <button onclick="executePendingConfirm()" class="py-3 rounded-2xl ${isDanger ? 'bg-[#B93838]' : 'bg-[#4A7C6F]'} text-white font-bold text-[13px]">${escHtml(confirmLabel)}</button>
+        </div>
+      `);
+    }
+
+    function executePendingConfirm() {
+      const fn = window._pendingConfirmAction;
+      closeModal();
+      if (typeof fn === 'function') fn();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const backdrop = document.getElementById('modalBackdrop');
+        if (backdrop && !backdrop.classList.contains('hidden')) {
+          closeModal();
+        }
+      }
+    });
+
+    /* =========================================================================
+       3. NAVIGASI TAB & HEADER DINAMIS
+       ========================================================================= */
+    function updateHeaderUI() {
+      const cg = getActiveCaregiver();
+      const cgBtn = document.getElementById('activeCaregiverBtn');
+      if (cgBtn) cgBtn.textContent = `${cg.emoji || '🧑'} ${cg.name} ▾`;
+
+      const planBadge = document.getElementById('planHeaderBadge');
+      if (planBadge) {
+        if (isPro()) {
+          planBadge.textContent = '👑 PRO';
+          planBadge.className = 'cursor-pointer text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00] border border-[#F3D37A]';
+        } else {
+          planBadge.textContent = 'GRATIS';
+          planBadge.className = 'cursor-pointer text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156]';
+        }
+      }
+
+      const titles = {
+        beranda: ['AnabulKu', 'Kartu Kesehatan & Pengingat Aktif'],
+        kesehatan: ['Catatan Kesehatan', 'Berat Badan, Vaksin, Obat & Keluhan'],
+        kalender: ['Kalender Perawatan', 'Lacak Jadwal Vaksin & Pola Gejala'],
+        pengeluaran: ['Biaya Anabul', 'Anggaran Bulanan & Belanja Bersama'],
+        keluarga: ['Keluarga & Pengaturan', 'Profil Anabul, Pengasuh & Backup Data']
+      };
+      const [t, sub] = titles[currentTab] || titles.beranda;
+      const titleEl = document.getElementById('headerTitle');
+      const subEl = document.getElementById('headerSubtitle');
+      if (titleEl) titleEl.textContent = t;
+      if (subEl) subEl.textContent = sub;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === currentTab);
+      });
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      renderCurrentTab();
+      const mainEl = document.getElementById('mainContent');
+      if (mainEl) mainEl.scrollTop = 0;
+    }
+
+    function renderCurrentTab() {
+      updateHeaderUI();
+      const mainEl = document.getElementById('mainContent');
+      if (!mainEl) return;
+
+      if (currentTab === 'beranda') mainEl.innerHTML = renderBeranda();
+      else if (currentTab === 'kesehatan') mainEl.innerHTML = renderKesehatan();
+      else if (currentTab === 'kalender') mainEl.innerHTML = renderKalender();
+      else if (currentTab === 'pengeluaran') mainEl.innerHTML = renderPengeluaran();
+      else if (currentTab === 'keluarga') mainEl.innerHTML = renderKeluarga();
+    }
+
+    function selectActivePet(petId) {
+      state.activePetId = petId;
+      saveState();
+      renderCurrentTab();
+    }
+
+    function renderPetSelectorStrip() {
+      const activePet = getActivePet();
+      const pills = state.pets.map(p => {
+        const isActive = activePet && activePet.id === p.id;
+        return `
+          <button onclick="selectActivePet('${p.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold shrink-0 transition ${isActive ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+            <span>${escHtml(p.emoji || '🐾')}</span>
+            <span>${escHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const addLabel = (!isPro() && state.pets.length >= 1) ? '+ Anabul 👑' : '+ Anabul';
+      return `
+        <div class="pill-scroll mb-3">
+          ${pills}
+          <button onclick="openPetFormModal()" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F]">
+            ${addLabel}
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       4. TAB 1: BERANDA (KARTU KESEHATAN & RINGKASAN)
+       ========================================================================= */
+    function renderBeranda() {
+      const pet = getActivePet();
+      if (!pet) return '';
+
+      const petWeights = state.weights
+        .filter(w => w.petId === pet.id)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const latestWeight = petWeights[0] ? `${petWeights[0].weight} kg` : 'Belum diisi';
+
+      const upcomingVax = state.vaccines
+        .filter(v => v.petId === pet.id && !v.done)
+        .sort((a, b) => (a.nextDate || '').localeCompare(b.nextDate || ''));
+
+      const activeSymptoms = state.symptoms
+        .filter(s => s.petId === pet.id && !s.resolved)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const avatarHtml = pet.photo
+        ? `<img src="${pet.photo}" alt="${escHtml(pet.name)}" class="w-16 h-16 rounded-2xl object-cover border border-[#EAE4DB]" />`
+        : `<div class="w-16 h-16 rounded-2xl bg-[#E8F1EE] flex items-center justify-center text-3xl border border-[#D4E4DF]">${escHtml(pet.emoji || '🐾')}</div>`;
+
+      return `
+        ${renderPetSelectorStrip()}
+
+        <!-- Kartu Kesehatan Digital -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-start gap-3">
+            ${avatarHtml}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-[18px] font-extrabold text-[#1F2926] truncate">${escHtml(pet.name)}</h2>
+                <button onclick="openPetFormModal('${pet.id}')" class="text-[11px] font-bold text-[#4A7C6F] bg-[#F0F6F4] px-2.5 py-1 rounded-full shrink-0">
+                  ✎ Edit
+                </button>
+              </div>
+              <p class="text-[12px] font-semibold text-[#667570] truncate">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')}</p>
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#F6F8F6] text-[#1F2926]">🎂 ${calculateAge(pet.dob)}</span>
+                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#F6F8F6] text-[#1F2926]">⚖️ ${latestWeight}</span>
+                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${pet.neutered ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF5EA] text-[#9A6018]'}">
+                  ${pet.neutered ? '✓ Sudah Steril' : 'Belum Steril'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2 text-[11.5px]">
+            <div class="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB]">
+              <div class="text-[10px] font-bold text-[#667570]">ALERGI / PANTANGAN</div>
+              <div class="font-bold text-[#1F2926] mt-0.5 truncate">${escHtml(pet.allergies || 'Tidak ada')}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB]">
+              <div class="text-[10px] font-bold text-[#667570]">DOKTER / KLINIK VET</div>
+              <div class="font-bold text-[#1F2926] mt-0.5 truncate">${escHtml(pet.vetName || 'Belum diisi')}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button onclick="openFullHealthCardModal('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#F6F8F6] border border-[#E2E8E5] text-[#1F2926] font-bold text-[12px]">
+              🪪 Lihat Kartu Penuh
+            </button>
+            <button onclick="shareCardToVet('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
+              💬 Bagikan ke Vet
+            </button>
+          </div>
+        </div>
+
+        <!-- Aksi Cepat 4 Tombol -->
+        <div class="grid grid-cols-4 gap-2 mb-3">
+          <button onclick="openWeightModal()" class="ios-card py-3 px-1 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">⚖️</span>
+            <span class="text-[11px] font-bold text-[#1F2926]">+ Berat</span>
+          </button>
+          <button onclick="openVaccineModal('vaksin')" class="ios-card py-3 px-1 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">💉</span>
+            <span class="text-[11px] font-bold text-[#1F2926]">+ Vaksin</span>
+          </button>
+          <button onclick="openSymptomModal()" class="ios-card py-3 px-1 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">🩺</span>
+            <span class="text-[11px] font-bold text-[#1F2926]">+ Keluhan</span>
+          </button>
+          <button onclick="openExpenseModal()" class="ios-card py-3 px-1 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">💳</span>
+            <span class="text-[11px] font-bold text-[#1F2926]">+ Biaya</span>
+          </button>
+        </div>
+
+        <!-- Pemantauan Keluhan Aktif -->
+        ${activeSymptoms.length > 0 ? `
+          <div class="p-3.5 rounded-2xl bg-[#FFF6F2] border border-[#F5D6C8] mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[12px] font-extrabold text-[#B54B2A]">⚠️ Pantauan Gejala Aktif (${activeSymptoms.length})</span>
+              <button onclick="switchTab('kesehatan'); setHealthSubTab('keluhan');" class="text-[11px] font-bold text-[#B54B2A] underline">Detail</button>
+            </div>
+            ${activeSymptoms.slice(0, 2).map(s => `
+              <div class="bg-white/85 rounded-xl p-2.5 mt-1.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[12px] font-bold text-[#1F2926] truncate">${escHtml((s.tags || []).join(', ') || 'Keluhan')}</div>
+                  <div class="text-[10.5px] text-[#667570] truncate">${formatDateIndo(s.date)} • ${escHtml(s.notes || s.severity)}</div>
+                </div>
+                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[10.5px] font-bold shrink-0">
+                  ✓ Sembuh
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <!-- Pengingat Vaksin & Obat Mendatang -->
+        <div class="ios-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">📅 Jadwal Vaksin & Obat</h3>
+            <button onclick="switchTab('kesehatan'); setHealthSubTab('vaksin');" class="text-[11.5px] font-bold text-[#4A7C6F]">Semua →</button>
+          </div>
+          ${upcomingVax.length === 0 ? `
+            <p class="text-[12px] text-[#667570] py-2">Semua jadwal vaksin & obat cacing sudah selesai. 🎉</p>
+          ` : upcomingVax.slice(0, 3).map(v => {
+            const diff = daysUntil(v.nextDate);
+            const badgeCls = diff < 0
+              ? 'bg-[#FDECEC] text-[#B93838]'
+              : diff <= 7
+                ? 'bg-[#FFF4E2] text-[#A66314]'
+                : 'bg-[#E6F0ED] text-[#376156]';
+            const badgeTxt = diff < 0
+              ? `Terlewat ${Math.abs(diff)} hr`
+              : diff === 0
+                ? 'Hari ini'
+                : `${diff} hari lagi`;
+            return `
+              <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span>${v.category === 'obat' ? '💊' : '💉'}</span>
+                    <span class="text-[12.5px] font-bold text-[#1F2926] truncate">${escHtml(v.title)}</span>
+                  </div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">Jadwal: ${formatDateIndo(v.nextDate)}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+                  <button onclick="markVaccineDone('${v.id}')" class="w-7 h-7 rounded-full bg-[#F6F8F6] border border-[#DCE2DF] text-[#4A7C6F] font-bold text-xs" title="Tandai Selesai">✓</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       5. TAB 2: KESEHATAN (BERAT, VAKSIN, OBAT, KELUHAN)
+       ========================================================================= */
+    function setHealthSubTab(sub) {
+      healthSubTab = sub;
+      renderCurrentTab();
+    }
+
+    function renderKesehatan() {
+      const pet = getActivePet();
+      if (!pet) return '';
+
+      let bodyHtml = '';
+      if (healthSubTab === 'berat') bodyHtml = renderHealthWeightTab(pet);
+      else if (healthSubTab === 'vaksin') bodyHtml = renderHealthVaccineTab(pet, 'vaksin');
+      else if (healthSubTab === 'obat') bodyHtml = renderHealthVaccineTab(pet, 'obat');
+      else if (healthSubTab === 'keluhan') bodyHtml = renderHealthSymptomTab(pet);
+
+      return `
+        ${renderPetSelectorStrip()}
+
+        <div class="segmented-ctrl grid-cols-4 mb-3">
+          <button onclick="setHealthSubTab('berat')" class="seg-btn ${healthSubTab === 'berat' ? 'active' : ''}">⚖️ Berat</button>
+          <button onclick="setHealthSubTab('vaksin')" class="seg-btn ${healthSubTab === 'vaksin' ? 'active' : ''}">💉 Vaksin</button>
+          <button onclick="setHealthSubTab('obat')" class="seg-btn ${healthSubTab === 'obat' ? 'active' : ''}">💊 Obat</button>
+          <button onclick="setHealthSubTab('keluhan')" class="seg-btn ${healthSubTab === 'keluhan' ? 'active' : ''}">🩺 Keluhan</button>
+        </div>
+
+        ${bodyHtml}
+      `;
+    }
+
+    function renderHealthWeightTab(pet) {
+      const list = state.weights
+        .filter(w => w.petId === pet.id)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      let chartSvg = '';
+      if (list.length >= 2) {
+        const vals = list.map(w => Number(w.weight));
+        const minV = Math.min(...vals) * 0.92;
+        const maxV = Math.max(...vals) * 1.08;
+        const span = Math.max(0.2, maxV - minV);
+        const W = 320, H = 110, padX = 24, padY = 18;
+        const pts = list.map((w, i) => {
+          const x = padX + (i / (list.length - 1)) * (W - padX * 2);
+          const y = H - padY - ((Number(w.weight) - minV) / span) * (H - padY * 2);
+          return { x, y, val: w.weight, date: formatDateIndo(w.date) };
+        });
+        const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        chartSvg = `
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-28 overflow-visible">
+            <polyline fill="none" stroke="#4A7C6F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+            ${pts.map(p => `
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#4A7C6F" stroke-width="2.5" />
+              <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2926">${p.val}kg</text>
+            `).join('')}
+          </svg>
+        `;
+      } else {
+        chartSvg = `<p class="text-[12px] text-[#667570] py-4 text-center">Catat minimal 2 data berat badan untuk melihat grafik tren pertumbuhan.</p>`;
+      }
+
+      const revList = [...list].reverse();
+      return `
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-[14px] font-extrabold text-[#1F2926]">Grafik Berat Badan ${escHtml(pet.name)}</h3>
+              <p class="text-[11px] text-[#667570]">Pantau kenaikan & penurunan bobot berkala</p>
+            </div>
+            <button onclick="openWeightModal()" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
+              + Catat
+            </button>
+          </div>
+          <div class="oat-card p-3 mt-2">${chartSvg}</div>
+        </div>
+
+        <div class="ios-card p-4">
+          <h4 class="text-[13px] font-extrabold text-[#1F2926] mb-2">Riwayat Penimbangan</h4>
+          ${revList.length === 0 ? `<p class="text-[12px] text-[#667570]">Belum ada catatan berat badan.</p>` : revList.map(w => `
+            <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between">
+              <div>
+                <div class="text-[13px] font-extrabold text-[#1F2926]">${w.weight} kg <span class="text-[11px] font-semibold text-[#4A7C6F]">• ${escHtml(w.condition || 'Ideal')}</span></div>
+                <div class="text-[11px] text-[#667570]">${formatDateIndo(w.date)} • oleh ${escHtml(w.by || 'Saya')}</div>
+              </div>
+              <button onclick="deleteWeight('${w.id}')" class="text-[11px] text-gray-400 hover:text-red-600 px-2 py-1">Hapus</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderHealthVaccineTab(pet, category) {
+      const label = category === 'obat' ? 'Obat Cacing & Vitamin' : 'Vaksinasi';
+      const icon = category === 'obat' ? '💊' : '💉';
+      const items = state.vaccines
+        .filter(v => v.petId === pet.id && (v.category || 'vaksin') === category)
+        .sort((a, b) => (a.nextDate || a.date || '').localeCompare(b.nextDate || b.date || ''));
+
+      return `
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-[14px] font-extrabold text-[#1F2926]">${icon} Daftar ${label}</h3>
+          <button onclick="openVaccineModal('${category}')" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
+            + Tambah Jadwal
+          </button>
+        </div>
+
+        ${items.length === 0 ? `
+          <div class="ios-card p-5 text-center text-[12.5px] text-[#667570]">
+            Belum ada catatan ${label.toLowerCase()} untuk ${escHtml(pet.name)}.
+          </div>
+        ` : items.map(v => `
+          <div class="ios-card p-3.5 mb-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[13.5px] font-extrabold text-[#1F2926]">${escHtml(v.title)}</span>
+                  ${v.done ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156]">Selesai</span>' : ''}
+                </div>
+                <div class="text-[11.5px] text-[#667570] mt-1">
+                  Diberikan: <b>${formatDateIndo(v.date)}</b> • Berikutnya: <b>${formatDateIndo(v.nextDate)}</b>
+                </div>
+                <div class="text-[11px] text-[#667570] mt-0.5">Lokasi: ${escHtml(v.clinic || '-')} • oleh ${escHtml(v.by || 'Saya')}</div>
+              </div>
+              <div class="flex flex-col gap-1 shrink-0">
+                ${!v.done ? `<button onclick="markVaccineDone('${v.id}')" class="px-2.5 py-1 rounded-xl bg-[#4A7C6F] text-white text-[11px] font-bold">✓ Selesai</button>` : ''}
+                <button onclick="deleteVaccine('${v.id}')" class="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 text-[10.5px] font-bold">Hapus</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function renderHealthSymptomTab(pet) {
+      const items = state.symptoms
+        .filter(s => s.petId === pet.id)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      return `
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-[14px] font-extrabold text-[#1F2926]">🩺 Catatan Gejala & Keluhan</h3>
+          <button onclick="openSymptomModal()" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
+            + Catat Keluhan
+          </button>
+        </div>
+
+        ${items.length === 0 ? `
+          <div class="ios-card p-5 text-center text-[12.5px] text-[#667570]">
+            Belum ada catatan keluhan kesehatan. Semoga ${escHtml(pet.name)} selalu sehat! 🐾
+          </div>
+        ` : items.map(s => `
+          <div class="ios-card p-3.5 mb-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap gap-1 mb-1.5">
+                  ${(s.tags || []).map(tag => `<span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF2EC] text-[#B54B2A]">${escHtml(tag)}</span>`).join('')}
+                  <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${s.resolved ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF5EA] text-[#9A6018]'}">
+                    ${s.resolved ? '✓ Sudah Sembuh' : `Pantau (${escHtml(s.severity || 'Ringan')})`}
+                  </span>
+                </div>
+                <p class="text-[12px] text-[#1F2926] leading-relaxed">${escHtml(s.notes || 'Tidak ada catatan tambahan.')}</p>
+                <div class="text-[10.5px] text-[#667570] mt-1">${formatDateIndo(s.date)} • dicatat oleh ${escHtml(s.by || 'Saya')}</div>
+              </div>
+              <div class="flex flex-col gap-1 shrink-0">
+                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1 rounded-xl bg-[#F6F8F6] border border-[#DCE2DF] text-[10.5px] font-bold text-[#1F2926]">
+                  ${s.resolved ? 'Buka Lagi' : '✓ Sembuh'}
+                </button>
+                <button onclick="deleteSymptom('${s.id}')" class="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 text-[10.5px] font-bold">Hapus</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    /* =========================================================================
+       6. TAB 3: KALENDER PERAWATAN & FILTER GEJALA
+       ========================================================================= */
+    function buildCalendarEventsMap() {
+      const map = {};
+      const activePet = getActivePet();
+      const targetPetId = calPetFilter === 'all' ? null : (activePet ? activePet.id : null);
+
+      const pushEv = (dateStr, ev) => {
+        if (!dateStr) return;
+        if (targetPetId && ev.petId !== targetPetId) return;
+        if (calCategoryFilter !== 'semua' && ev.type !== calCategoryFilter) return;
+        if (calDetailFilter) {
+          const tags = ev.tags || [];
+          if (!tags.includes(calDetailFilter)) return;
+        }
+        if (!map[dateStr]) map[dateStr] = [];
+        map[dateStr].push(ev);
+      };
+
+      state.vaccines.forEach(v => {
+        const pName = state.pets.find(p => p.id === v.petId)?.name || 'Anabul';
+        const catType = (v.category || 'vaksin') === 'obat' ? 'obat' : 'vaksin';
+        if (v.nextDate) {
+          pushEv(v.nextDate, {
+            type: catType,
+            petId: v.petId,
+            petName: pName,
+            title: `${catType === 'obat' ? '💊' : '💉'} ${v.title}`,
+            sub: v.done ? 'Sudah selesai' : 'Jadwal berikutnya',
+            tags: []
+          });
+        }
+      });
+
+      state.symptoms.forEach(s => {
+        const pName = state.pets.find(p => p.id === s.petId)?.name || 'Anabul';
+        pushEv(s.date, {
+          type: 'keluhan',
+          petId: s.petId,
+          petName: pName,
+          title: `🩺 ${(s.tags || []).join(', ') || 'Keluhan Kesehatan'}`,
+          sub: s.notes || `Tingkat: ${s.severity || 'Ringan'}`,
+          tags: s.tags || []
+        });
+      });
+
+      return map;
+    }
+
+    function renderKalender() {
+      const eventsMap = buildCalendarEventsMap();
+      const activeCalPet = getActivePet();
+
+      // REVISI 3: Pilihan anabul dinamis dari state.pets agar anabul baru langsung muncul
+      const calPetPillsHtml = state.pets.map(p => {
+        const active = calPetFilter === 'current' && activeCalPet && activeCalPet.id === p.id;
+        return `
+          <button onclick="selectCalPet('${p.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${active ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+            <span>${escHtml(p.emoji || '🐾')}</span>
+            <span>${escHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const monthNames = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      const firstDay = new Date(calYear, calMonth, 1).getDay(); // 0=Min..6=Sab
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayStr = getRelativeDate(0);
+
+      let gridCells = '';
+      for (let i = 0; i < firstDay; i++) {
+        gridCells += `<div class="h-11"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayEvs = eventsMap[dateStr] || [];
+        const isSelected = dateStr === selectedCalDate;
+        const isToday = dateStr === todayStr;
+
+        const hasVax = dayEvs.some(e => e.type === 'vaksin');
+        const hasObat = dayEvs.some(e => e.type === 'obat');
+        const hasKeluhan = dayEvs.some(e => e.type === 'keluhan');
+
+        gridCells += `
+          <button onclick="selectCalDate('${dateStr}')" class="h-11 rounded-2xl flex flex-col items-center justify-center relative transition ${isSelected ? 'bg-[#4A7C6F] text-white font-extrabold shadow-xs' : isToday ? 'bg-[#E6F0ED] text-[#376156] font-extrabold' : 'hover:bg-gray-100 text-[#1F2926] font-semibold'}">
+            <span class="text-[12.5px] leading-none">${d}</span>
+            <div class="flex items-center gap-0.5 mt-1 h-1.5">
+              ${hasVax ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-[#4A7C6F]'}"></span>` : ''}
+              ${hasObat ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-[#7C65B3]'}"></span>` : ''}
+              ${hasKeluhan ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-rose-200' : 'bg-[#D97757]'}"></span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      const selectedEvents = eventsMap[selectedCalDate] || [];
+
+      return `
+        <!-- Pilihan Anabul Dinamis & Tombol Hari Ini -->
+        <div class="flex items-center gap-2 mb-2.5">
+          <div class="pill-scroll flex-1">
+            <button onclick="selectCalPet('all')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${calPetFilter === 'all' ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+              Semua Anabul
+            </button>
+            ${calPetPillsHtml}
+          </div>
+          <button onclick="jumpCalendarToday()" class="px-3 py-1.5 rounded-full bg-white border border-[#DCE2DF] text-[11.5px] font-bold text-[#4A7C6F] shrink-0">
+            Hari Ini
+          </button>
+        </div>
+
+        <!-- Filter Kategori Dasar -->
+        <div class="pill-scroll mb-2">
+          ${[
+            { id: 'semua', label: 'Semua Agenda' },
+            { id: 'vaksin', label: '💉 Vaksin' },
+            { id: 'obat', label: '💊 Obat' },
+            { id: 'keluhan', label: '🩺 Keluhan' }
+          ].map(c => `
+            <button onclick="setCalCategoryFilter('${c.id}')" class="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${calCategoryFilter === c.id ? 'bg-[#1F2926] text-white' : 'bg-white border border-[#E5EAE7] text-[#667570]'}">
+              ${c.label}
+            </button>
+          `).join('')}
+        </div>
+
+        <!-- Filter Gejala Spesifik (Freemium Pro Gate) -->
+        <div class="pill-scroll mb-3">
+          ${SYMPTOM_TAGS.map(tag => {
+            const active = calDetailFilter === tag;
+            return `
+              <button onclick="toggleCalDetailFilter('${tag}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 border ${active ? 'bg-[#D97757] text-white border-[#D97757]' : 'bg-[#FAF8F5] text-[#667570] border-[#EAE4DB]'}">
+                ${active ? '✓ ' : ''}${escHtml(tag)} ${!isPro() ? '👑' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Kartu Kalender Bulanan -->
+        <div class="ios-card p-3.5 mb-3">
+          <div class="flex items-center justify-between mb-3">
+            <button onclick="prevCalMonth()" class="w-8 h-8 rounded-full bg-[#F6F8F6] font-bold text-[#1F2926]">‹</button>
+            <h3 class="text-[14.5px] font-extrabold text-[#1F2926]">${monthNames[calMonth]} ${calYear}</h3>
+            <button onclick="nextCalMonth()" class="w-8 h-8 rounded-full bg-[#F6F8F6] font-bold text-[#1F2926]">›</button>
+          </div>
+
+          <div class="grid grid-cols-7 text-center text-[10.5px] font-bold text-[#667570] mb-1">
+            <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1">
+            ${gridCells}
+          </div>
+
+          <div class="flex items-center justify-center gap-4 mt-3 pt-2.5 border-t border-gray-100 text-[10.5px] text-[#667570]">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#4A7C6F]"></span>Vaksin</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#7C65B3]"></span>Obat</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#D97757]"></span>Keluhan</span>
+          </div>
+        </div>
+
+        <!-- Detail Agenda Tanggal Terpilih -->
+        <div class="ios-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <h4 class="text-[13.5px] font-extrabold text-[#1F2926]">${getDayNameIndo(selectedCalDate)}, ${formatDateIndo(selectedCalDate)}</h4>
+              <p class="text-[11px] text-[#667570]">${selectedEvents.length} catatan pada tanggal ini</p>
+            </div>
+            <button onclick="openSymptomModal('${selectedCalDate}')" class="px-2.5 py-1.5 rounded-full bg-[#E6F0ED] text-[#376156] text-[11px] font-bold">
+              + Catat
+            </button>
+          </div>
+
+          ${selectedEvents.length === 0 ? `
+            <p class="text-[12px] text-[#667570] py-2">Tidak ada jadwal atau keluhan tercatat pada tanggal ini.</p>
+          ` : selectedEvents.map(ev => `
+            <div class="p-3 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB] mb-2 last:mb-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[12.5px] font-extrabold text-[#1F2926]">${escHtml(ev.title)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E5EAE7] text-[#4A7C6F]">${escHtml(ev.petName)}</span>
+              </div>
+              <p class="text-[11.5px] text-[#667570] mt-1">${escHtml(ev.sub)}</p>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function selectCalDate(dateStr) {
+      selectedCalDate = dateStr;
+      renderCurrentTab();
+    }
+
+    function selectCalPet(target) {
+      if (target === 'all') {
+        calPetFilter = 'all';
+      } else {
+        calPetFilter = 'current';
+        state.activePetId = target;
+        saveState();
+      }
+      renderCurrentTab();
+    }
+
+    function setCalCategoryFilter(cat) {
+      calCategoryFilter = cat;
+      renderCurrentTab();
+    }
+
+    function toggleCalDetailFilter(tag) {
+      if (!isPro()) {
+        openUpgradeProModal(`Filter Gejala Spesifik "${tag}" di Kalender`);
+        return;
+      }
+      calDetailFilter = calDetailFilter === tag ? '' : tag;
+      renderCurrentTab();
+    }
+
+    function prevCalMonth() {
+      calMonth -= 1;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear -= 1;
+      }
+      renderCurrentTab();
+    }
+
+    function nextCalMonth() {
+      calMonth += 1;
+      if (calMonth > 11) {
+        calMonth = 0;
+        calYear += 1;
+      }
+      renderCurrentTab();
+    }
+
+    function jumpCalendarToday() {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      selectedCalDate = getRelativeDate(0);
+      renderCurrentTab();
+    }
+
+    /* =========================================================================
+       7. TAB 4: BIAYA ANABUL (PENGELUARAN & BELANJA BERSAMA)
+       ========================================================================= */
+    function setExpensePetFilter(val) {
+      expensePetFilter = val;
+      renderCurrentTab();
+    }
+
+    function renderPengeluaran() {
+      const ym = getRelativeDate(0).slice(0, 7);
+      const petCount = Math.max(1, state.pets.length);
+
+      if (expensePetFilter !== 'ALL_TX') {
+        if (!state.pets.some(p => p.id === expensePetFilter)) {
+          expensePetFilter = 'ALL_TX';
+        }
+      }
+
+      const rawMonthExpenses = state.expenses
+        .filter(e => e.date && e.date.startsWith(ym))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const scopedTransactions = [];
+      rawMonthExpenses.forEach(e => {
+        const isShared = e.petId === 'ALL';
+        const fullAmt = Number(e.amount || 0);
+
+        if (expensePetFilter === 'ALL_TX') {
+          scopedTransactions.push({ ...e, effectiveAmount: fullAmt, isSplitShare: false });
+        } else {
+          if (e.petId === expensePetFilter) {
+            scopedTransactions.push({ ...e, effectiveAmount: fullAmt, isSplitShare: false });
+          } else if (isShared) {
+            const shareAmt = fullAmt / petCount;
+            scopedTransactions.push({ ...e, effectiveAmount: shareAmt, isSplitShare: true, splitCount: petCount });
+          }
+        }
+      });
+
+      const totalSpent = scopedTransactions.reduce((acc, e) => acc + e.effectiveAmount, 0);
+      const budget = Math.max(1, Number(state.monthlyBudget) || 850000);
+      const effectiveBudget = expensePetFilter !== 'ALL_TX'
+        ? Math.round(budget / petCount)
+        : budget;
+      const pct = Math.min(100, Math.round((totalSpent / effectiveBudget) * 100));
+      const overBudget = totalSpent > effectiveBudget;
+
+      const selectedPetObj = state.pets.find(p => p.id === expensePetFilter);
+      const scopeLabel = selectedPetObj
+        ? `Biaya ${selectedPetObj.name} (+ Porsi Bersama)`
+        : 'Pengeluaran Bulan Ini (Semua)';
+
+      // REVISI 2: Cukup pilihan "Semua" dan masing-masing profil anabul
+      const filterPillsHtml = `
+        <div class="pill-scroll mb-3">
+          <button onclick="setExpensePetFilter('ALL_TX')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${expensePetFilter === 'ALL_TX' ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+            Semua
+          </button>
+          ${state.pets.map(p => {
+            const active = expensePetFilter === p.id;
+            return `
+              <button onclick="setExpensePetFilter('${p.id}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${active ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+                ${escHtml(p.emoji || '🐾')} ${escHtml(p.name)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      const catBars = EXPENSE_CATEGORIES.map(cat => {
+        const catTotal = scopedTransactions
+          .filter(t => t.category === cat.id)
+          .reduce((s, t) => s + t.effectiveAmount, 0);
+        if (catTotal <= 0) return '';
+        const catPct = totalSpent > 0 ? Math.round((catTotal / totalSpent) * 100) : 0;
+        return `
+          <div class="mb-2 last:mb-0">
+            <div class="flex justify-between text-[11.5px] mb-1">
+              <span class="font-bold text-[#1F2926]">${cat.icon} ${cat.name}</span>
+              <span class="font-bold text-[#667570]">${formatRupiah(catTotal)} (${catPct}%)</span>
+            </div>
+            <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full" style="width:${catPct}%; background:${cat.color};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        ${filterPillsHtml}
+
+        <!-- Kartu Ringkasan Anggaran -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11.5px] font-bold text-[#667570]">${escHtml(scopeLabel)}</span>
+            <button onclick="openBudgetModal()" class="text-[11px] font-bold text-[#4A7C6F]">✎ Target: ${formatRupiah(effectiveBudget)}</button>
+          </div>
+          <div class="text-[24px] font-extrabold text-[#1F2926] tracking-tight my-1">${formatRupiah(totalSpent)}</div>
+
+          <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden my-2">
+            <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${overBudget ? '#D97757' : '#4A7C6F'};"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-[#667570]">
+            <span>Terpakai ${pct}% dari anggaran</span>
+            <span>${overBudget ? 'Melebihi anggaran!' : `Sisa ${formatRupiah(Math.max(0, effectiveBudget - totalSpent))}`}</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <button onclick="openExpenseModal()" class="col-span-1 py-2.5 px-2 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
+              + Catat Biaya
+            </button>
+            <button onclick="copyWhatsAppSummary()" class="py-2.5 px-2 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[11.5px]">
+              📋 Laporan WA
+            </button>
+            <button onclick="exportCSV()" class="py-2.5 px-2 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[11.5px]">
+              📊 CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Rincian Kategori -->
+        ${catBars ? `
+          <div class="ios-card p-4 mb-3">
+            <h3 class="text-[13px] font-extrabold text-[#1F2926] mb-2.5">Distribusi Per Kategori</h3>
+            ${catBars}
+          </div>
+        ` : ''}
+
+        <!-- Daftar Transaksi Bulan Ini -->
+        <div class="ios-card p-4">
+          <h3 class="text-[13.5px] font-extrabold text-[#1F2926] mb-2">Transaksi Bulan Ini (${scopedTransactions.length})</h3>
+          ${scopedTransactions.length === 0 ? `
+            <p class="text-[12px] text-[#667570] py-3 text-center">Belum ada catatan pengeluaran bulan ini.</p>
+          ` : scopedTransactions.map(tx => {
+            const cat = EXPENSE_CATEGORIES.find(c => c.id === tx.category) || EXPENSE_CATEGORIES[0];
+            const isShared = tx.petId === 'ALL';
+            const petObj = state.pets.find(p => p.id === tx.petId);
+            const targetBadge = isShared
+              ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156]">🐾 Semua Anabul</span>`
+              : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#EAE4DB] text-[#667570]">${escHtml(petObj?.emoji || '🐾')} ${escHtml(petObj?.name || 'Umum')}</span>`;
+
+            return `
+              <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[12.5px] font-extrabold text-[#1F2926]">${cat.icon} ${escHtml(tx.title)}</span>
+                    ${targetBadge}
+                  </div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">
+                    ${formatDateIndo(tx.date)} • oleh ${escHtml(tx.by || 'Saya')}
+                    ${tx.isSplitShare ? `<span class="text-[#4A7C6F] font-semibold"> • Belanja Bersama • Porsi ${escHtml(selectedPetObj?.name || '')} (÷${tx.splitCount})</span>` : ''}
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-[12.5px] font-extrabold text-[#1F2926]">${formatRupiah(tx.effectiveAmount)}</div>
+                  <button onclick="deleteExpense('${tx.id}')" class="text-[10.5px] text-gray-400 hover:text-red-600 mt-0.5">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. TAB 5: KELUARGA & PENGATURAN (TANPA BUNDEL SISTEM)
+       ========================================================================= */
+    function renderKeluarga() {
+      const proActive = isPro();
+
+      return `
+        <!-- Status Lisensi Freemium -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-base">${proActive ? '👑' : '✨'}</span>
+              <h3 class="text-[14px] font-extrabold text-[#1F2926]">${proActive ? 'AnabulKu PRO Aktif' : 'Paket Gratis (1 Anabul)'}</h3>
+            </div>
+            ${proActive ? `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00]">LISENSI TERVERIFIKASI</span>` : ''}
+          </div>
+          <p class="text-[11.5px] text-[#667570] mb-3 leading-relaxed">
+            ${proActive
+              ? `Terdaftar atas: <b class="text-[#1F2926]">${escHtml(state.licenseEmail || 'Pengguna Pro')}</b>. Anda dapat menambah anabul tanpa batas, menyaring gejala spesifik di kalender, dan memakai Family Sharing penuh.`
+              : 'Mode gratis mendukung 1 anabul penuh. Upgrade sekali bayar Rp 39.000 untuk anabul tanpa batas, filter gejala kalender, dan Family Sharing.'}
+          </p>
+          ${!proActive ? `
+            <button onclick="openUpgradeProModal()" class="w-full py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
+              👑 Buka Akses Pro (Rp 39.000) / Masukkan Kode
+            </button>
+          ` : `
+            <button onclick="openBundleGuideModal()" class="w-full py-2.5 px-3 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[12px]">
+              📲 Panduan Pasang & Backup Data
+            </button>
+          `}
+        </div>
+
+        <!-- Profil Anabul -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🐾 Profil Anabul (${state.pets.length})</h3>
+            <button onclick="openPetFormModal()" class="px-3 py-1 rounded-full bg-[#4A7C6F] text-white text-[11px] font-bold">
+              + Tambah
+            </button>
+          </div>
+          ${state.pets.map(p => `
+            <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${p.photo
+                  ? `<img src="${p.photo}" alt="${escHtml(p.name)}" class="w-10 h-10 rounded-xl object-cover border border-[#EAE4DB] shrink-0" />`
+                  : `<div class="w-10 h-10 rounded-xl bg-[#E8F1EE] flex items-center justify-center text-xl shrink-0">${escHtml(p.emoji || '🐾')}</div>`}
+                <div class="min-w-0">
+                  <div class="text-[13px] font-extrabold text-[#1F2926] truncate">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-[#667570] truncate">${escHtml(p.species)} • ${calculateAge(p.dob)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openPetFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926]">Edit</button>
+                ${state.pets.length > 1 ? `<button onclick="deletePet('${p.id}')" class="px-2 py-1 rounded-lg bg-red-50 text-[11px] font-bold text-red-600">Hapus</button>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Keluarga & Pengasuh -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Keluarga & Pengasuh</h3>
+              <p class="text-[11px] text-[#667570]">Tandai siapa yang memberi obat atau mencatat biaya</p>
+            </div>
+            <button onclick="openAddCaregiverModal()" class="px-3 py-1 rounded-full bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] text-[11px] font-bold">
+              + Anggota
+            </button>
+          </div>
+          ${state.caregivers.map(cg => {
+            const isCurr = cg.id === state.activeCaregiverId;
+            return `
+              <div class="py-2 border-b border-gray-100 last:border-b-0 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">${escHtml(cg.emoji || '🧑')}</span>
+                  <div>
+                    <div class="text-[12.5px] font-bold text-[#1F2926]">${escHtml(cg.name)} ${isCurr ? '<span class="text-[10px] text-[#4A7C6F]">(Aktif)</span>' : ''}</div>
+                    <div class="text-[10.5px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1">
+                  ${!isCurr ? `<button onclick="setActiveCaregiver('${cg.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[11px] font-bold">Pilih</button>` : ''}
+                  ${state.caregivers.length > 1 ? `<button onclick="deleteCaregiver('${cg.id}')" class="px-2 py-1 rounded-lg text-[11px] text-gray-400 hover:text-red-600">Hapus</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Backup & Sync Keluarga -->
+        <div class="ios-card p-4">
+          <h3 class="text-[13.5px] font-extrabold text-[#1F2926] mb-1">☁️ Backup & Sync Keluarga</h3>
+          <p class="text-[11.5px] text-[#667570] mb-3 leading-relaxed">
+            Simpan salinan data ke iCloud/Google Drive atau gabungkan catatan dari HP pasangan tanpa duplikat.
+          </p>
+          <div class="grid grid-cols-2 gap-2 mb-2">
+            <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
+              📤 Kirim / Backup JSON
+            </button>
+            <button onclick="openImportSyncModal()" class="py-2.5 px-3 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[12px]">
+              📥 Gabung / Pulihkan
+            </button>
+          </div>
+          <button onclick="confirmResetDemo()" class="w-full py-2 rounded-xl text-[11.5px] font-bold text-gray-400 hover:text-red-600">
+            ↺ Reset ke Data Demo Awal
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       9. MODAL FORMULIR (ANABUL, BERAT, VAKSIN, KELUHAN, BIAYA, PENGASUH)
+       ========================================================================= */
+    function openPetFormModal(petId = '') {
+      const isEdit = Boolean(petId);
+      if (!isEdit && !isPro() && state.pets.length >= 1) {
+        openUpgradeProModal('Tambah Profil Anabul Kedua & Seterusnya');
+        return;
+      }
+
+      const pet = isEdit
+        ? state.pets.find(p => p.id === petId)
+        : {
+            name: '',
+            species: 'Kucing',
+            breed: '',
+            gender: 'Jantan',
+            dob: getRelativeDate(-180),
+            neutered: false,
+            allergies: '',
+            microchip: '',
+            vetName: '',
+            vetPhone: '',
+            emoji: '🐱',
+            photo: ''
+          };
+
+      if (!pet) return;
+
+      window._tempPetPhotoData = pet.photo || '';
+
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">${isEdit ? '✎ Edit Profil Anabul' : '🐾 Tambah Profil Anabul'}</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-2.5 text-[12.5px]">
+          <!-- Foto Profil Anabul -->
+          <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB]">
+            <div id="petPhotoPreviewBox" class="w-14 h-14 rounded-2xl bg-[#E8F1EE] flex items-center justify-center text-2xl overflow-hidden shrink-0 border border-[#D4E4DF]">
+              ${pet.photo ? `<img src="${pet.photo}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐾')}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-[#1F2926] text-[12px] mb-1">Foto Profil Anabul</div>
+              <div class="flex items-center gap-1.5">
+                <label class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE2DF] text-[#4A7C6F] font-bold text-[11px] cursor-pointer">
+                  📷 Pilih Foto
+                  <input type="file" accept="image/*" onchange="handlePetPhotoUpload(this)" class="hidden" />
+                </label>
+                <button id="removePetPhotoBtn" type="button" onclick="removePetPhoto()" class="${pet.photo ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-[11px]">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block font-bold text-[#667570] mb-1">Nama Anabul *</label>
+              <input id="petNameInp" type="text" value="${escHtml(pet.name)}" placeholder="Contoh: Mochi" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Ikon</label>
+              <select id="petEmojiSel" class="w-full px-2 py-2 rounded-xl border border-[#DCE2DF] bg-white text-center text-base">
+                ${['🐱', '🐶', '🐰', '🐹', '🦜', '🐢', '🐾'].map(em => `<option value="${em}" ${pet.emoji === em ? 'selected' : ''}>${em}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Jenis</label>
+              <select id="petSpeciesSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                ${['Kucing', 'Anjing', 'Kelinci', 'Hamster', 'Burung', 'Lainnya'].map(sp => `<option value="${sp}" ${pet.species === sp ? 'selected' : ''}>${sp}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Ras / Breed</label>
+              <input id="petBreedInp" type="text" value="${escHtml(pet.breed)}" placeholder="Domestik / Persia" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Kelamin</label>
+              <select id="petGenderSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                <option value="Jantan" ${pet.gender === 'Jantan' ? 'selected' : ''}>Jantan</option>
+                <option value="Betina" ${pet.gender === 'Betina' ? 'selected' : ''}>Betina</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Lahir</label>
+              <input id="petDobInp" type="date" value="${escHtml(pet.dob)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#F6F8F6] cursor-pointer">
+            <input id="petNeuteredChk" type="checkbox" ${pet.neutered ? 'checked' : ''} class="accent-[#4A7C6F]" />
+            <span class="font-bold text-[#1F2926]">Sudah Steril / Kebiri</span>
+          </label>
+
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Alergi / Pantangan Khusus</label>
+            <input id="petAllergyInp" type="text" value="${escHtml(pet.allergies)}" placeholder="Contoh: Ayam mentah, seafood" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Klinik / Dokter Vet</label>
+              <input id="petVetNameInp" type="text" value="${escHtml(pet.vetName)}" placeholder="Klinik Hewan..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">No. WA Vet (628...)</label>
+              <input id="petVetPhoneInp" type="tel" value="${escHtml(pet.vetPhone)}" placeholder="628123456789" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">No. Microchip / ID Kalung (Opsional)</label>
+            <input id="petChipInp" type="text" value="${escHtml(pet.microchip)}" placeholder="900118..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+
+          <button onclick="savePetForm('${petId}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px] mt-1">
+            Simpan Profil Anabul
+          </button>
+        </div>
+      `);
+    }
+
+    function handlePetPhotoUpload(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const maxDim = 320;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          window._tempPetPhotoData = compressed;
+          const box = document.getElementById('petPhotoPreviewBox');
+          if (box) box.innerHTML = `<img src="${compressed}" class="w-full h-full object-cover" />`;
+          const rmBtn = document.getElementById('removePetPhotoBtn');
+          if (rmBtn) rmBtn.classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removePetPhoto() {
+      window._tempPetPhotoData = '';
+      const em = document.getElementById('petEmojiSel')?.value || '🐾';
+      const box = document.getElementById('petPhotoPreviewBox');
+      if (box) box.textContent = em;
+      const rmBtn = document.getElementById('removePetPhotoBtn');
+      if (rmBtn) rmBtn.classList.add('hidden');
+    }
+
+    function savePetForm(petId = '') {
+      const name = (document.getElementById('petNameInp')?.value || '').trim();
+      if (!name) {
+        showToast('Nama anabul wajib diisi.');
+        return;
+      }
+      const payload = {
+        name,
+        photo: window._tempPetPhotoData || '',
+        emoji: document.getElementById('petEmojiSel')?.value || '🐾',
+        species: document.getElementById('petSpeciesSel')?.value || 'Kucing',
+        breed: (document.getElementById('petBreedInp')?.value || '').trim(),
+        gender: document.getElementById('petGenderSel')?.value || 'Jantan',
+        dob: document.getElementById('petDobInp')?.value || '',
+        neutered: Boolean(document.getElementById('petNeuteredChk')?.checked),
+        allergies: (document.getElementById('petAllergyInp')?.value || '').trim(),
+        vetName: (document.getElementById('petVetNameInp')?.value || '').trim(),
+        vetPhone: (document.getElementById('petVetPhoneInp')?.value || '').replace(/[^0-9]/g, ''),
+        microchip: (document.getElementById('petChipInp')?.value || '').trim()
+      };
+
+      if (petId) {
+        const idx = state.pets.findIndex(p => p.id === petId);
+        if (idx >= 0) {
+          state.pets[idx] = { ...state.pets[idx], ...payload };
+        }
+      } else {
+        const newId = 'pet-' + Date.now();
+        state.pets.push({ id: newId, ...payload });
+        state.activePetId = newId;
+      }
+
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`Profil ${name} berhasil disimpan!`);
+    }
+
+    function deletePet(petId) {
+      if (state.pets.length <= 1) {
+        showToast('Minimal harus ada 1 profil anabul.');
+        return;
+      }
+      const pet = state.pets.find(p => p.id === petId);
+      openConfirmModal(
+        `Hapus Profil ${pet?.name || 'Anabul'}?`,
+        'Catatan kesehatan khusus anabul ini akan ikut dihapus dari perangkat.',
+        'Hapus Profil',
+        () => {
+          state.pets = state.pets.filter(p => p.id !== petId);
+          if (state.activePetId === petId) {
+            state.activePetId = state.pets[0].id;
+          }
+          saveState();
+          renderCurrentTab();
+          showToast('Profil anabul dihapus.');
+        }
+      );
+    }
+
+    function openFullHealthCardModal(petId) {
+      const pet = state.pets.find(p => p.id === petId) || getActivePet();
+      if (!pet) return;
+      const latestW = state.weights
+        .filter(w => w.petId === pet.id)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+      const vaxList = state.vaccines.filter(v => v.petId === pet.id);
+
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🪪 Kartu Medis Digital</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+
+        <div class="oat-card p-4 mb-3 space-y-2 text-[12px]">
+          <div class="flex items-center gap-3 pb-2.5 border-b border-[#EAE4DB]">
+            <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-2xl border border-[#EAE4DB]">${escHtml(pet.emoji || '🐾')}</div>
+            <div>
+              <div class="text-[16px] font-extrabold text-[#1F2926]">${escHtml(pet.name)}</div>
+              <div class="text-[#667570] font-semibold">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')} (${escHtml(pet.gender)})</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div><span class="text-[#667570] block text-[10.5px]">Umur</span><b>${calculateAge(pet.dob)}</b></div>
+            <div><span class="text-[#667570] block text-[10.5px]">Berat Terakhir</span><b>${latestW ? latestW.weight + ' kg' : '-'}</b></div>
+            <div><span class="text-[#667570] block text-[10.5px]">Status Steril</span><b>${pet.neutered ? 'Sudah Steril' : 'Belum Steril'}</b></div>
+            <div><span class="text-[#667570] block text-[10.5px]">Microchip / ID</span><b>${escHtml(pet.microchip || '-')}</b></div>
+          </div>
+          <div class="pt-1">
+            <span class="text-[#667570] block text-[10.5px]">Alergi / Pantangan</span>
+            <b class="text-[#B54B2A]">${escHtml(pet.allergies || 'Tidak ada')}</b>
+          </div>
+          <div class="pt-1">
+            <span class="text-[#667570] block text-[10.5px]">Riwayat Vaksin & Obat</span>
+            ${vaxList.length === 0 ? '<span class="text-[#667570]">Belum ada data</span>' : vaxList.map(v => `
+              <div class="text-[11.5px] mt-0.5">• ${escHtml(v.title)} (${formatDateIndo(v.date)})</div>
+            `).join('')}
+          </div>
+        </div>
+
+        <button onclick="shareCardToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+          💬 Salin / Kirim ke WhatsApp Vet
+        </button>
+      `);
+    }
+
+    function shareCardToVet(petId) {
+      const pet = state.pets.find(p => p.id === petId) || getActivePet();
+      if (!pet) return;
+      const latestW = state.weights
+        .filter(w => w.petId === pet.id)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+      const recentSym = state.symptoms
+        .filter(s => s.petId === pet.id && !s.resolved)
+        .map(s => `• ${formatDateIndo(s.date)}: ${(s.tags || []).join(', ')} (${s.notes || '-'})`)
+        .join('\n');
+
+      const summary = [
+        `🐾 *KARTU KESEHATAN ANABULKU*`,
+        `Nama: *${pet.name}* (${pet.species} - ${pet.breed || 'Campuran'})`,
+        `Kelamin / Umur: ${pet.gender} / ${calculateAge(pet.dob)}`,
+        `Berat Terakhir: ${latestW ? latestW.weight + ' kg' : '-'}`,
+        `Status Steril: ${pet.neutered ? 'Sudah Steril' : 'Belum Steril'}`,
+        `Alergi: ${pet.allergies || 'Tidak ada'}`,
+        recentSym ? `\n*Keluhan Saat Ini:*\n${recentSym}` : ''
+      ].filter(Boolean).join('\n');
+
+      copyTextSafe(summary, 'Kartu kesehatan disalin ke clipboard!');
+      if (pet.vetPhone) {
+        const waUrl = `https://wa.me/${pet.vetPhone}?text=${encodeURIComponent(summary)}`;
+        window.open(waUrl, '_blank', 'noopener');
+      }
+    }
+
+    /* Berat Badan */
+    function openWeightModal() {
+      const pet = getActivePet();
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">⚖️ Catat Berat ${escHtml(pet.name)}</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Berat (kg) *</label>
+              <input id="weightValInp" type="number" step="0.05" placeholder="4.25" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal</label>
+              <input id="weightDateInp" type="date" value="${getRelativeDate(0)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Kondisi Tubuh</label>
+            <select id="weightCondSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <option value="Ideal">Ideal</option>
+              <option value="Kurus">Agak Kurus</option>
+              <option value="Gemuk">Agak Gemuk</option>
+            </select>
+          </div>
+          <button onclick="saveWeight()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Berat Badan</button>
+        </div>
+      `);
+    }
+
+    function saveWeight() {
+      const val = parseFloat(document.getElementById('weightValInp')?.value || '0');
+      if (!val || val <= 0) {
+        showToast('Masukkan berat badan yang valid.');
+        return;
+      }
+      const pet = getActivePet();
+      const cg = getActiveCaregiver();
+      state.weights.push({
+        id: 'w-' + Date.now(),
+        petId: pet.id,
+        date: document.getElementById('weightDateInp')?.value || getRelativeDate(0),
+        weight: Number(val.toFixed(2)),
+        condition: document.getElementById('weightCondSel')?.value || 'Ideal',
+        by: cg.name
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Berat badan tercatat!');
+    }
+
+    function deleteWeight(id) {
+      state.weights = state.weights.filter(w => w.id !== id);
+      saveState();
+      renderCurrentTab();
+      showToast('Catatan berat dihapus.');
+    }
+
+    /* Vaksin & Obat */
+    function openVaccineModal(defaultCat = 'vaksin', presetDate = '') {
+      const pet = getActivePet();
+      const baseDate = presetDate || getRelativeDate(0);
+      const nextDefault = getRelativeDate(defaultCat === 'obat' ? 90 : 365);
+
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">💉 Jadwal Vaksin / Obat</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Kategori</label>
+            <select id="vaxCatSel" onchange="onVaccineCatChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <option value="vaksin" ${defaultCat === 'vaksin' ? 'selected' : ''}>💉 Vaksinasi</option>
+              <option value="obat" ${defaultCat === 'obat' ? 'selected' : ''}>💊 Obat Cacing / Tetes Kutu / Vitamin</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Nama Vaksin / Obat *</label>
+            <input id="vaxTitleInp" type="text" placeholder="Contoh: Vaksin Tricat / Obat Cacing Drontal" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Diberikan</label>
+              <input id="vaxDateInp" type="date" value="${baseDate}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Jadwal Berikutnya</label>
+              <input id="vaxNextDateInp" type="date" value="${nextDefault}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Klinik / Tempat Pemberian</label>
+            <input id="vaxClinicInp" type="text" value="${escHtml(pet.vetName || '')}" placeholder="Klinik Hewan / Rumah" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+          <button onclick="saveVaccine()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Jadwal</button>
+        </div>
+      `);
+    }
+
+    function onVaccineCatChange() {
+      const cat = document.getElementById('vaxCatSel')?.value;
+      const nextInp = document.getElementById('vaxNextDateInp');
+      if (nextInp) {
+        nextInp.value = getRelativeDate(cat === 'obat' ? 90 : 365);
+      }
+    }
+
+    function saveVaccine() {
+      const title = (document.getElementById('vaxTitleInp')?.value || '').trim();
+      if (!title) {
+        showToast('Nama vaksin atau obat wajib diisi.');
+        return;
+      }
+      const pet = getActivePet();
+      const cg = getActiveCaregiver();
+      const nextDt = document.getElementById('vaxNextDateInp')?.value || '';
+      state.vaccines.push({
+        id: 'v-' + Date.now(),
+        petId: pet.id,
+        category: document.getElementById('vaxCatSel')?.value || 'vaksin',
+        title,
+        date: document.getElementById('vaxDateInp')?.value || getRelativeDate(0),
+        nextDate: nextDt,
+        clinic: (document.getElementById('vaxClinicInp')?.value || '').trim(),
+        done: false,
+        by: cg.name
+      });
+      if (currentTab === 'kalender' && nextDt) {
+        selectedCalDate = nextDt;
+      }
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Jadwal berhasil ditambahkan!');
+    }
+
+    function markVaccineDone(id) {
+      const item = state.vaccines.find(v => v.id === id);
+      if (item) {
+        item.done = true;
+        saveState();
+        renderCurrentTab();
+        showToast('Ditandai selesai! ✓');
+      }
+    }
+
+    function deleteVaccine(id) {
+      state.vaccines = state.vaccines.filter(v => v.id !== id);
+      saveState();
+      renderCurrentTab();
+      showToast('Jadwal dihapus.');
+    }
+
+    /* Keluhan / Gejala */
+    function openSymptomModal(presetDate = '') {
+      const pet = getActivePet();
+      const dt = presetDate || getRelativeDate(0);
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🩺 Catat Gejala ${escHtml(pet.name)}</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1.5">Pilih Gejala yang Terlihat *</label>
+            <div class="flex flex-wrap gap-1.5" id="symTagPicker">
+              ${SYMPTOM_TAGS.map(tag => `
+                <button type="button" data-tag="${escHtml(tag)}" onclick="toggleSymptomTagBtn(this)" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] border border-[#DCE2DF] text-[#1F2926]">
+                  ${escHtml(tag)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal</label>
+              <input id="symDateInp" type="date" value="${dt}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tingkat Keparahan</label>
+              <select id="symSevSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                <option value="Ringan">Ringan</option>
+                <option value="Sedang">Sedang</option>
+                <option value="Perlu ke Vet">Perlu ke Vet</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Catatan Tambahan</label>
+            <textarea id="symNotesInp" rows="2" placeholder="Contoh: Muntah bulu 1x pagi hari, masih mau minum..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]"></textarea>
+          </div>
+
+          <button onclick="saveSymptom()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Catatan Gejala</button>
+        </div>
+      `);
+    }
+
+    function toggleSymptomTagBtn(btn) {
+      btn.classList.toggle('selected');
+      const active = btn.classList.contains('selected');
+      btn.className = active
+        ? 'selected px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#D97757] border border-[#D97757] text-white'
+        : 'px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] border border-[#DCE2DF] text-[#1F2926]';
+    }
+
+    function saveSymptom() {
+      const selectedBtns = Array.from(document.querySelectorAll('#symTagPicker button.selected'));
+      const tags = selectedBtns.map(b => b.dataset.tag);
+      const notes = (document.getElementById('symNotesInp')?.value || '').trim();
+      if (tags.length === 0 && !notes) {
+        showToast('Pilih minimal 1 gejala atau isi catatan.');
+        return;
+      }
+      const pet = getActivePet();
+      const cg = getActiveCaregiver();
+      const symDate = document.getElementById('symDateInp')?.value || getRelativeDate(0);
+      state.symptoms.push({
+        id: 's-' + Date.now(),
+        petId: pet.id,
+        date: symDate,
+        tags: tags.length ? tags : ['Catatan Umum'],
+        severity: document.getElementById('symSevSel')?.value || 'Ringan',
+        notes,
+        resolved: false,
+        by: cg.name
+      });
+      if (currentTab === 'kalender') {
+        selectedCalDate = symDate;
+      }
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Catatan gejala disimpan!');
+    }
+
+    function toggleSymptomResolved(id) {
+      const item = state.symptoms.find(s => s.id === id);
+      if (item) {
+        item.resolved = !item.resolved;
+        saveState();
+        renderCurrentTab();
+        showToast(item.resolved ? 'Ditandai sudah sembuh! 🎉' : 'Status dibuka kembali.');
+      }
+    }
+
+    function deleteSymptom(id) {
+      state.symptoms = state.symptoms.filter(s => s.id !== id);
+      saveState();
+      renderCurrentTab();
+      showToast('Catatan keluhan dihapus.');
+    }
+
+    /* Pengeluaran & Anggaran */
+    function openExpenseModal() {
+      const activePet = getActivePet();
+      const defaultTarget = state.pets.length > 1 ? 'ALL' : (activePet ? activePet.id : 'ALL');
+
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">💳 Catat Biaya Anabul</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1.5">Untuk Anabul</label>
+            <input type="hidden" id="expTargetPetVal" value="${escHtml(defaultTarget)}" />
+            <div class="flex flex-wrap gap-1.5" id="expTargetChipGroup">
+              <button type="button" data-target="ALL" onclick="selectExpenseTargetChip('ALL')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold border ${defaultTarget === 'ALL' ? 'bg-[#4A7C6F] text-white border-[#4A7C6F]' : 'bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]'}">
+                🐾 Semua Anabul (Bersama)
+              </button>
+              ${state.pets.map(p => `
+                <button type="button" data-target="${p.id}" onclick="selectExpenseTargetChip('${p.id}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold border ${defaultTarget === p.id ? 'bg-[#4A7C6F] text-white border-[#4A7C6F]' : 'bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]'}">
+                  ${escHtml(p.emoji || '🐾')} ${escHtml(p.name)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Kategori</label>
+              <select id="expCatSel" onchange="onExpenseCatChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                ${EXPENSE_CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal</label>
+              <input id="expDateInp" type="date" value="${getRelativeDate(0)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Nama Keperluan *</label>
+            <input id="expTitleInp" type="text" placeholder="Contoh: Dry Food 2kg / Pasir Tofu" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Nominal (Rp) *</label>
+            <input id="expAmountInp" type="number" inputmode="numeric" placeholder="150000" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
+          </div>
+
+          <button onclick="saveExpense()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Pengeluaran</button>
+        </div>
+      `);
+    }
+
+    function selectExpenseTargetChip(targetVal) {
+      const hidden = document.getElementById('expTargetPetVal');
+      if (hidden) hidden.value = targetVal;
+      document.querySelectorAll('#expTargetChipGroup button').forEach(btn => {
+        const active = btn.dataset.target === targetVal;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-full text-[11.5px] font-bold border bg-[#4A7C6F] text-white border-[#4A7C6F]'
+          : 'px-3 py-1.5 rounded-full text-[11.5px] font-bold border bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]';
+      });
+    }
+
+    function onExpenseCatChange() {
+      const cat = document.getElementById('expCatSel')?.value;
+      if ((cat === 'pakan' || cat === 'pasir') && state.pets.length > 1) {
+        selectExpenseTargetChip('ALL');
+      }
+    }
+
+    function saveExpense() {
+      const title = (document.getElementById('expTitleInp')?.value || '').trim();
+      const amount = parseInt(document.getElementById('expAmountInp')?.value || '0', 10);
+      if (!title || !amount || amount <= 0) {
+        showToast('Isi nama keperluan dan nominal rupiah.');
+        return;
+      }
+      const cg = getActiveCaregiver();
+      state.expenses.push({
+        id: 'e-' + Date.now(),
+        petId: document.getElementById('expTargetPetVal')?.value || 'ALL',
+        date: document.getElementById('expDateInp')?.value || getRelativeDate(0),
+        category: document.getElementById('expCatSel')?.value || 'pakan',
+        title,
+        amount,
+        by: cg.name
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Pengeluaran berhasil dicatat!');
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState();
+      renderCurrentTab();
+      showToast('Transaksi dihapus.');
+    }
+
+    function openBudgetModal() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🎯 Target Anggaran Bulanan</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Anggaran Total Semua Anabul / Bulan (Rp)</label>
+            <input id="budgetValInp" type="number" inputmode="numeric" value="${state.monthlyBudget}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
+          </div>
+          <button onclick="saveBudget()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Target Anggaran</button>
+        </div>
+      `);
+    }
+
+    function saveBudget() {
+      const val = parseInt(document.getElementById('budgetValInp')?.value || '0', 10);
+      if (!val || val <= 0) {
+        showToast('Masukkan nominal anggaran yang valid.');
+        return;
+      }
+      state.monthlyBudget = val;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Target anggaran diperbarui!');
+    }
+
+    /* Keluarga & Pengasuh */
+    function openCaregiverQuickSwitch() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">👤 Pilih Pengasuh Aktif</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-2 mb-3">
+          ${state.caregivers.map(cg => `
+            <button onclick="setActiveCaregiver('${cg.id}')" class="w-full p-3 rounded-2xl border flex items-center justify-between ${cg.id === state.activeCaregiverId ? 'bg-[#E6F0ED] border-[#4A7C6F]' : 'bg-white border-gray-200'}">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">${escHtml(cg.emoji || '🧑')}</span>
+                <div class="text-left">
+                  <div class="text-[13px] font-extrabold text-[#1F2926]">${escHtml(cg.name)}</div>
+                  <div class="text-[11px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
+                </div>
+              </div>
+              ${cg.id === state.activeCaregiverId ? '<span class="text-[#4A7C6F] font-extrabold text-sm">✓</span>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        <button onclick="openAddCaregiverModal()" class="w-full py-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] font-bold text-[12px]">
+          + Tambah Anggota Keluarga / Pet Sitter
+        </button>
+      `);
+    }
+
+    function setActiveCaregiver(id) {
+      state.activeCaregiverId = id;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      const cg = getActiveCaregiver();
+      showToast(`Pengasuh aktif: ${cg.name}`);
+    }
+
+    function openAddCaregiverModal() {
+      if (!isPro() && state.caregivers.length >= 2) {
+        openUpgradeProModal('Family Sharing Tanpa Batas (Pasangan & Pet Sitter)');
+        return;
+      }
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Tambah Anggota Keluarga</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block font-bold text-[#667570] mb-1">Nama *</label>
+              <input id="cgNameInp" type="text" placeholder="Contoh: Kakak / Pet Sitter" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Avatar</label>
+              <select id="cgEmojiSel" class="w-full px-2 py-2 rounded-xl border border-[#DCE2DF] bg-white text-center text-base">
+                ${['🧑', '👩', '👨', '👧', '👦', '🧑‍⚕️'].map(em => `<option value="${em}">${em}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Peran</label>
+            <input id="cgRoleInp" type="text" placeholder="Pasangan / Keluarga / Pet Sitter" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+          <button onclick="saveNewCaregiver()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Anggota</button>
+        </div>
+      `);
+    }
+
+    function saveNewCaregiver() {
+      const name = (document.getElementById('cgNameInp')?.value || '').trim();
+      if (!name) {
+        showToast('Nama anggota wajib diisi.');
+        return;
+      }
+      const newId = 'cg-' + Date.now();
+      state.caregivers.push({
+        id: newId,
+        name,
+        emoji: document.getElementById('cgEmojiSel')?.value || '🧑',
+        role: (document.getElementById('cgRoleInp')?.value || 'Keluarga').trim()
+      });
+      state.activeCaregiverId = newId;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`${name} ditambahkan!`);
+    }
+
+    function deleteCaregiver(id) {
+      if (state.caregivers.length <= 1) return;
+      state.caregivers = state.caregivers.filter(c => c.id !== id);
+      if (state.activeCaregiverId === id) {
+        state.activeCaregiverId = state.caregivers[0].id;
+      }
+      saveState();
+      renderCurrentTab();
+      showToast('Anggota dihapus.');
+    }
+
+    /* =========================================================================
+       10. FREEMIUM UPGRADE PRO (SHA-256 + EMAIL) & PANEL PENJUAL TERSEMBUNYI
+       ========================================================================= */
+    function openUpgradeProModal(featureHighlight = 'Buka Semua Fitur AnabulKu PRO') {
+      const checkoutUrl = (!state.checkoutUrl || state.checkoutUrl === 'https://lynk.id') ? DEFAULT_CHECKOUT_URL : state.checkoutUrl;
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00]">👑 ANABULKU PRO</span>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+
+        <h3 class="text-[18px] font-extrabold text-[#1F2926] mb-1">${escHtml(featureHighlight)}</h3>
+        <p class="text-[12px] text-[#667570] mb-3">Sekali bayar <b class="text-[#1F2926]">Rp 39.000</b> (tanpa langganan bulanan), aktif selamanya di perangkat Anda:</p>
+
+        <div class="oat-card p-3.5 mb-3 space-y-2 text-[12px]">
+          <div class="flex items-center gap-2"><span>✅</span><span><b>Profil Anabul Tanpa Batas</b> (multi-kucing/anjing)</span></div>
+          <div class="flex items-center gap-2"><span>✅</span><span><b>Filter Gejala Spesifik Kalender</b> (Muntah, Mata berair, Diare)</span></div>
+          <div class="flex items-center gap-2"><span>✅</span><span><b>Family Sharing Tanpa Batas</b> (Pasangan & Pet Sitter)</span></div>
+          <div class="flex items-center gap-2"><span>✅</span><span><b>Bundel Sistem Perawatan Lengkap</b> (Checklist IGD Vet & Kalkulator Biaya)</span></div>
+        </div>
+
+        <a href="${escHtml(checkoutUrl)}" target="_blank" rel="noopener" class="block w-full py-3.5 rounded-2xl bg-[#4A7C6F] text-white text-center font-extrabold text-[13.5px] mb-3 shadow-xs">
+          🛒 Dapatkan Kode Pro (Rp 39.000) ↗
+        </a>
+
+        <div class="pt-3 border-t border-gray-100 space-y-2">
+          <label class="block text-[11.5px] font-bold text-[#1F2926]">Aktivasi Lisensi Pembeli (Email / No. WA + Kode):</label>
+          <input id="licenseEmailInp" type="text" value="${escHtml(state.licenseEmail || '')}" placeholder="Email atau No. WA saat pembelian" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] text-[12.5px]" />
+          <div class="flex gap-2">
+            <input id="licenseCodeInp" type="text" placeholder="ABK-XXXX-XXXX-XXXX" class="flex-1 px-3 py-2 rounded-xl border border-[#DCE2DF] text-[12.5px] font-mono font-bold uppercase" />
+            <button onclick="activateProLicense()" class="px-4 py-2 rounded-xl bg-[#1F2926] text-white font-bold text-[12px] shrink-0">
+              Aktifkan
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function activateProLicense() {
+      const rawIdentity = (document.getElementById('licenseEmailInp')?.value || '').trim();
+      const rawCode = (document.getElementById('licenseCodeInp')?.value || '').trim().toUpperCase();
+
+      if (!rawIdentity) {
+        showToast('Masukkan Email atau No. WA pembeli terlebih dahulu.');
+        return;
+      }
+      if (!rawCode) {
+        showToast('Masukkan kode lisensi Anda.');
+        return;
+      }
+
+      const expectedCode = generateLicenseForIdentity(rawIdentity);
+      const compactInput = rawCode.replace(/[^A-Z0-9]/g, '');
+      const compactExpected = expectedCode.replace(/[^A-Z0-9]/g, '');
+
+      if (compactInput === compactExpected) {
+        state.isPro = true;
+        state.licenseEmail = normalizeBuyerIdentity(rawIdentity);
+        state.licenseCode = expectedCode;
+        saveState();
+        closeModal();
+        renderCurrentTab();
+        showToast('👑 Selamat! AnabulKu PRO berhasil diaktifkan!');
+      } else {
+        showToast('Kombinasi Email/WA dan Kode Lisensi tidak cocok.');
+      }
+    }
+
+    /* Gerbang Rahasia Penjual: Ketuk judul header "AnabulKu" 5x */
+    let _secretTapCount = 0;
+    let _secretTapTimer = null;
+    function handleSecretSellerTap() {
+      _secretTapCount += 1;
+      clearTimeout(_secretTapTimer);
+      if (_secretTapCount >= 5) {
+        _secretTapCount = 0;
+        openSellerPinPromptModal();
+        return;
+      }
+      _secretTapTimer = setTimeout(() => {
+        _secretTapCount = 0;
+      }, 1500);
+    }
+
+    function openSellerPinPromptModal() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🔐 Akses Admin Penjual</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <p class="text-[12px] text-[#667570] mb-3">Masukkan PIN Penjual untuk membuka Generator Kode Lisensi Pembeli & pengaturan link checkout.</p>
+        <div class="flex gap-2">
+          <input id="sellerPinInp" type="password" inputmode="numeric" placeholder="Masukkan PIN Penjual" class="flex-1 px-3 py-2.5 rounded-xl border border-[#DCE2DF] text-[14px] font-bold tracking-widest" />
+          <button onclick="verifySellerPin()" class="px-4 py-2.5 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12.5px]">
+            Masuk
+          </button>
+        </div>
+      `);
+    }
+
+    function verifySellerPin() {
+      const pin = (document.getElementById('sellerPinInp')?.value || '').trim();
+      if (!pin) {
+        showToast('Masukkan PIN terlebih dahulu.');
+        return;
+      }
+      const enteredHash = sha256Hex(pin);
+      const validHash = state.sellerPinHash || DEFAULT_SELLER_PIN_HASH;
+      if (enteredHash === validHash) {
+        openSellerDashboardModal();
+      } else {
+        showToast('PIN Penjual salah.');
+      }
+    }
+
+    function openSellerDashboardModal() {
+      const proActive = isPro();
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🛠️ Panel Penjual AnabulKu</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+
+        <div class="space-y-3 text-[12.5px]">
+          <!-- Generator Kode Lisensi Otomatis -->
+          <div class="oat-card p-3.5 space-y-2">
+            <div class="font-extrabold text-[#1F2926]">🔑 Generator Kode Lisensi Pembeli</div>
+            <p class="text-[11px] text-[#667570]">Ketik Email atau No. WA pembeli dari Lynk.id/Mayar untuk membuat kode uniknya:</p>
+            <input id="genBuyerEmailInp" type="text" oninput="updateGeneratedBuyerCode()" placeholder="contoh: pembeli@gmail.com / 0812..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white text-[12.5px]" />
+            <div class="p-2.5 rounded-xl bg-white border border-[#DCE2DF] flex items-center justify-between gap-2">
+              <code id="genBuyerCodeOut" class="font-mono font-extrabold text-[13px] text-[#4A7C6F] select-all">ABK-XXXX-XXXX-XXXX</code>
+              <button onclick="copyGeneratedCodeOnly()" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[11px] font-bold shrink-0">
+                Salin Kode
+              </button>
+            </div>
+            <button onclick="copyGeneratedBuyerMessage()" class="w-full py-2.5 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
+              💬 Salin Pesan Aktivasi Lengkap untuk Pembeli
+            </button>
+          </div>
+
+          <!-- Pengaturan Link Checkout -->
+          <div class="p-3 rounded-2xl bg-[#F6F8F6] space-y-2">
+            <label class="block font-bold text-[#1F2926] text-[11.5px]">Link Checkout Lynk.id / Mayar</label>
+            <div class="flex gap-2">
+              <input id="sellerUrlInp" type="url" value="${escHtml((!state.checkoutUrl || state.checkoutUrl === 'https://lynk.id') ? DEFAULT_CHECKOUT_URL : state.checkoutUrl)}" class="flex-1 px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white text-[12px]" />
+              <button onclick="saveSellerSettings()" class="px-3 py-2 rounded-xl bg-[#1F2926] text-white font-bold text-[11.5px]">Simpan</button>
+            </div>
+          </div>
+
+          <!-- Simulasi Tampilan Khusus Penjual -->
+          <button onclick="toggleSellerPreviewMode()" class="w-full py-2.5 rounded-xl bg-white border border-[#DCE2DF] text-[#1F2926] font-bold text-[12px]">
+            🧪 Mode Uji Tampilan: ${proActive ? 'Saat Ini PRO (Klik ke Gratis)' : 'Saat Ini GRATIS (Klik ke Pro)'}
+          </button>
+
+          <!-- Hapus Data Email / WA & Lisensi Uji Coba -->
+          ${(state.licenseEmail || state.licenseCode || proActive) ? `
+            <button onclick="clearTestLicenseData()" class="w-full py-2.5 rounded-xl bg-[#FDECEC] border border-[#F5C6C6] text-[#B93838] font-bold text-[12px]">
+              🗑️ Hapus Lisensi & Email Uji Coba (Kembali ke Gratis)
+            </button>
+          ` : ''}
+        </div>
+      `);
+    }
+
+    function updateGeneratedBuyerCode() {
+      const raw = document.getElementById('genBuyerEmailInp')?.value || '';
+      const outEl = document.getElementById('genBuyerCodeOut');
+      if (!outEl) return;
+      const code = generateLicenseForIdentity(raw);
+      outEl.textContent = code || 'ABK-XXXX-XXXX-XXXX';
+    }
+
+    function copyGeneratedCodeOnly() {
+      const raw = document.getElementById('genBuyerEmailInp')?.value || '';
+      const code = generateLicenseForIdentity(raw);
+      if (!code) {
+        showToast('Isi Email atau No. WA pembeli terlebih dahulu.');
+        return;
+      }
+      copyTextSafe(code, `Kode ${code} disalin!`);
+    }
+
+    function copyGeneratedBuyerMessage() {
+      const raw = (document.getElementById('genBuyerEmailInp')?.value || '').trim();
+      const code = generateLicenseForIdentity(raw);
+      if (!code) {
+        showToast('Isi Email atau No. WA pembeli terlebih dahulu.');
+        return;
+      }
+      const msg = [
+        `Terima kasih sudah memesan *AnabulKu PRO*! 🐾👑`,
+        ``,
+        `Berikut detail aktivasi lisensi seumur hidup Anda:`,
+        `• *Email / No. WA Terdaftar:* ${raw}`,
+        `• *Kode Lisensi PRO:* ${code}`,
+        ``,
+        `*Cara Aktivasi (10 Detik):*`,
+        `1. Buka aplikasi *AnabulKu* di Safari iPhone / Chrome Android Anda.`,
+        `2. Ketuk lencana *GRATIS* di bagian atas (atau masuk ke tab *Keluarga* → *Buka Akses Pro*).`,
+        `3. Masukkan *Email / No. WA* dan *Kode Lisensi PRO* di atas, lalu ketuk *Aktifkan*.`,
+        `4. Simpan aplikasi ke layar utama HP (*Share → Add to Home Screen*) agar nyaman dipakai setiap hari.`
+      ].join('\n');
+      copyTextSafe(msg, 'Pesan aktivasi lengkap disalin!');
+    }
+
+    function toggleSellerPreviewMode() {
+      state.isPro = !state.isPro;
+      saveState();
+      renderCurrentTab();
+      openSellerDashboardModal();
+      showToast(state.isPro ? 'Simulasi: 👑 PRO Aktif' : 'Simulasi: Versi Gratis');
+    }
+
+    function clearTestLicenseData() {
+      state.isPro = false;
+      state.licenseEmail = '';
+      state.licenseCode = '';
+      saveState();
+      renderCurrentTab();
+      openSellerDashboardModal();
+      showToast('Data lisensi & email uji coba dihapus!');
+    }
+
+    function saveSellerSettings() {
+      const url = (document.getElementById('sellerUrlInp')?.value || '').trim();
+      if (!url) {
+        showToast('Masukkan URL checkout yang valid.');
+        return;
+      }
+      state.checkoutUrl = url;
+      saveState();
+      showToast('Link checkout berhasil disimpan!');
+    }
+
+    /* Bundel Sistem Perawatan (3 Modul Value Stacking via Tombol Header) */
+    function openCareBundleModal() {
+      const proActive = isPro();
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🎁 Bundel Sistem Perawatan</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-2.5 text-[12.5px]">
+          <button onclick="openBundleGuideModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
+            <div>
+              <div class="font-extrabold text-[#1F2926]">📲 1. Panduan Pasang & Backup Cloud</div>
+              <div class="text-[11px] text-[#667570]">Langkah pasang di iPhone/Android & menjaga data lokal</div>
+            </div>
+            <span class="font-extrabold text-[#4A7C6F]">Buka ›</span>
+          </button>
+
+          <button onclick="openBundleEmergencyModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
+            <div>
+              <div class="font-extrabold text-[#1F2926]">🚨 2. Checklist Tanda Bahaya IGD Vet</div>
+              <div class="text-[11px] text-[#667570]">Evaluasi darurat sebelum ke dokter hewan</div>
+            </div>
+            <span class="font-extrabold text-[#4A7C6F]">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
+          </button>
+
+          <button onclick="openBundleBudgetCalcModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
+            <div>
+              <div class="font-extrabold text-[#1F2926]">📊 3. Kalkulator Anggaran Tahunan</div>
+              <div class="text-[11px] text-[#667570]">Estimasi biaya pakan, pasir, vaksin & steril</div>
+            </div>
+            <span class="font-extrabold text-[#4A7C6F]">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
+          </button>
+        </div>
+      `);
+    }
+
+    function openBundleGuideModal() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">📲 Panduan Pasang & Backup</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-2.5 text-[12px] text-[#1F2926] leading-relaxed">
+          <div class="p-3 rounded-2xl bg-[#F6F8F6]">
+            <b>1. Pasang di iPhone (Safari):</b><br/>
+            Ketuk tombol <b>Share (Kotak Panah Atas)</b> → pilih <b>Add to Home Screen</b> → ketuk <b>Add</b>.
+          </div>
+          <div class="p-3 rounded-2xl bg-[#F6F8F6]">
+            <b>2. Pasang di Android (Chrome):</b><br/>
+            Ketuk ikon <b>Titik Tiga (⋮)</b> di pojok kanan atas → pilih <b>Tambahkan ke Layar Utama</b>.
+          </div>
+          <div class="p-3 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB]">
+            <b>3. Keamanan Data Lokal & Backup:</b><br/>
+            Seluruh data tersimpan 100% privat di perangkat Anda tanpa biaya server. Buka aplikasi minimal seminggu sekali dan tekan <b>📤 Kirim / Backup JSON</b> di Tab Keluarga sebulan sekali untuk menyimpan salinan ke iCloud / Google Drive.
+          </div>
+        </div>
+      `);
+    }
+
+    function openBundleEmergencyModal() {
+      if (!isPro()) {
+        openUpgradeProModal('Checklist Tanda Bahaya IGD Vet');
+        return;
+      }
+      const pet = getActivePet();
+      const redFlags = [
+        'Sesak napas, napas terengah lewat mulut, atau gusi pucat/kebiruan',
+        'Muntah atau diare berulang (>3x dalam 12 jam) atau disertai darah',
+        'Sulit buang air kecil / mengejan terus di kotak pasir (darurat saluran kemih)',
+        'Tidak mau makan dan minum sama sekali lebih dari 24 jam',
+        'Kejang, lemas ekstrem, atau tertelan benda asing / racun'
+      ];
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[16px] font-extrabold text-[#B93838]">🚨 Checklist Tanda Bahaya IGD Vet</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <p class="text-[11.5px] text-[#667570] mb-3">Centang gejala yang terlihat pada <b>${escHtml(pet.name)}</b>. Jika ada 1 saja tanda merah, segera bawa ke klinik hewan terdekat:</p>
+        <div class="space-y-2 mb-3 text-[12px]">
+          ${redFlags.map(rf => `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#FFF8F6] border border-[#F5DFD6] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[#B93838]" />
+              <span>${escHtml(rf)}</span>
+            </label>
+          `).join('')}
+        </div>
+        <button onclick="shareCardToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#B93838] text-white font-bold text-[13px]">
+          💬 Kirim Kartu Medis Darurat ke Vet
+        </button>
+      `);
+    }
+
+    function openBundleBudgetCalcModal() {
+      if (!isPro()) {
+        openUpgradeProModal('Kalkulator Anggaran Tahunan Pet Care');
+        return;
+      }
+      const petCount = Math.max(1, state.pets.length);
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">📊 Kalkulator Anggaran Pet Care</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Jumlah Anabul</label>
+              <input id="calcPetCnt" type="number" min="1" value="${petCount}" oninput="recalcPetBudget()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Tipe Perawatan</label>
+              <select id="calcTier" onchange="recalcPetBudget()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                <option value="hemat">Hemat Terukur</option>
+                <option value="standar" selected>Standar Optimal</option>
+                <option value="premium">Premium / Holistic</option>
+              </select>
+            </div>
+          </div>
+          <div id="calcResultBox" class="oat-card p-3.5"></div>
+          <button onclick="applyCalculatedBudget()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+            Terapkan ke Target Biaya Bulanan
+          </button>
+        </div>
+      `);
+      recalcPetBudget();
+    }
+
+    function recalcPetBudget() {
+      const cnt = Math.max(1, Number(document.getElementById('calcPetCnt')?.value) || 1);
+      const tier = document.getElementById('calcTier')?.value || 'standar';
+      const perPetMonthly = tier === 'hemat' ? 350000 : tier === 'premium' ? 950000 : 600000;
+      const monthly = cnt * perPetMonthly;
+      const annual = monthly * 12 + cnt * 450000;
+      window._lastCalcMonthlyBudget = monthly;
+
+      const box = document.getElementById('calcResultBox');
+      if (box) {
+        box.innerHTML = `
+          <div class="flex justify-between text-[12px] mb-1">
+            <span class="text-[#667570]">Rekomendasi Anggaran Bulanan:</span>
+            <b class="text-[#4A7C6F] text-[14px]">${formatRupiah(monthly)}</b>
+          </div>
+          <div class="flex justify-between text-[12px]">
+            <span class="text-[#667570]">Estimasi Total 1 Tahun (+ Vaksin):</span>
+            <b class="text-[#1F2926]">${formatRupiah(annual)}</b>
+          </div>
+        `;
+      }
+    }
+
+    function applyCalculatedBudget() {
+      if (window._lastCalcMonthlyBudget) {
+        state.monthlyBudget = window._lastCalcMonthlyBudget;
+        saveState();
+        closeModal();
+        switchTab('pengeluaran');
+        showToast('Target anggaran bulanan diterapkan!');
+      }
+    }
+
+    /* =========================================================================
+       11. BACKUP, SYNC KELUARGA, WHATSAPP & EXPORT CSV
+       ========================================================================= */
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AnabulKu-Backup-${getRelativeDate(0)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File Backup & Sync JSON diunduh!');
+    }
+
+    function openImportSyncModal() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">📥 Gabung / Pulihkan Data JSON</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Mode Impor</label>
+            <select id="importModeSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <option value="merge">Gabung Data Keluarga (Merge Tanpa Duplikat)</option>
+              <option value="replace">Pulihkan Penuh (Timpa Data Saat Ini)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Pilih File .json dari iCloud / Drive / WA</label>
+            <input id="importJsonFile" type="file" accept=".json,application/json" class="w-full text-[12px] p-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+          <button onclick="processImportJSON()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+            Proses Data JSON
+          </button>
+        </div>
+      `);
+    }
+
+    function processImportJSON() {
+      const file = document.getElementById('importJsonFile')?.files?.[0];
+      const mode = document.getElementById('importModeSel')?.value || 'merge';
+      if (!file) {
+        showToast('Pilih file .json terlebih dahulu.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const incoming = JSON.parse(e.target.result);
+          if (!incoming || !Array.isArray(incoming.pets)) {
+            showToast('Format file JSON tidak dikenali.');
+            return;
+          }
+          const preservedLicense = {
+            isPro: state.isPro,
+            licenseEmail: state.licenseEmail,
+            licenseCode: state.licenseCode,
+            sellerPinHash: state.sellerPinHash,
+            checkoutUrl: state.checkoutUrl
+          };
+          if (mode === 'replace') {
+            state = { ...createDefaultState(), ...incoming, ...preservedLicense };
+          } else {
+            const mergeById = (curr, inc) => {
+              const map = new Map(curr.map(item => [item.id, item]));
+              (inc || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+              return Array.from(map.values());
+            };
+            state.pets = mergeById(state.pets, incoming.pets);
+            state.caregivers = mergeById(state.caregivers, incoming.caregivers);
+            state.weights = mergeById(state.weights, incoming.weights);
+            state.vaccines = mergeById(state.vaccines, incoming.vaccines);
+            state.symptoms = mergeById(state.symptoms, incoming.symptoms);
+            state.expenses = mergeById(state.expenses, incoming.expenses);
+          }
+          saveState();
+          closeModal();
+          renderCurrentTab();
+          showToast(mode === 'merge' ? 'Data keluarga berhasil digabung!' : 'Data berhasil dipulihkan!');
+        } catch (err) {
+          showToast('Gagal membaca file JSON.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyWhatsAppSummary() {
+      const pet = getActivePet();
+      const ym = getRelativeDate(0).slice(0, 7);
+      const monthExps = state.expenses.filter(e => e.date && e.date.startsWith(ym));
+      const spentTotal = monthExps.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const sharedSpent = monthExps.filter(e => e.petId === 'ALL').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const nextVax = state.vaccines.filter(v => v.petId === pet.id && !v.done).map(v => `• ${v.title} (${formatDateIndo(v.nextDate)})`).join('\n');
+      const msg = `🐾 *LAPORAN ANABULKU — ${pet.name.toUpperCase()}*\nUmur: ${calculateAge(pet.dob)}\nJadwal Mendatang:\n${nextVax || '• Semua selesai'}\nTotal Biaya Bulan Ini: ${formatRupiah(spentTotal)}${sharedSpent > 0 ? `\n(Termasuk Semua Anabul (Bersama): ${formatRupiah(sharedSpent)})` : ''}`;
+      copyTextSafe(msg, 'Laporan WhatsApp disalin!');
+    }
+
+    function exportCSV() {
+      const rows = [['Tanggal', 'Untuk Anabul', 'Kategori', 'Keperluan', 'Nominal', 'Oleh']];
+      state.expenses.forEach(e => {
+        const targetLabel = e.petId === 'ALL'
+          ? 'Semua Anabul (Bersama)'
+          : (state.pets.find(p => p.id === e.petId)?.name || 'Umum');
+        rows.push([
+          e.date,
+          `"${targetLabel.replace(/"/g, '""')}"`,
+          e.category,
+          `"${(e.title || '').replace(/"/g, '""')}"`,
+          e.amount,
+          `"${(e.by || 'Saya').replace(/"/g, '""')}"`
+        ]);
+      });
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Pengeluaran-AnabulKu-${getRelativeDate(0)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Laporan CSV diunduh!');
+    }
+
+    function confirmResetDemo() {
+      openConfirmModal(
+        'Reset ke Data Demo Awal?',
+        'Seluruh perubahan saat ini akan dikembalikan ke data contoh awal AnabulKu.',
+        'Reset Data',
+        () => {
+          state = createDefaultState();
+          saveState();
+          renderCurrentTab();
+          showToast('Data dikembalikan ke contoh awal.');
+        }
+      );
+    }
+
+    /* =========================================================================
+       12. IKON PWA DINAMIS UNTUK SAFARI iOS & INISIALISASI
+       ========================================================================= */
+    function setupAppleTouchIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#4A7C6F';
+        ctx.fillRect(0, 0, 180, 180);
+        ctx.font = '96px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🐾', 90, 96);
+        const link = document.createElement('link');
+        link.rel = 'apple-touch-icon';
+        link.href = canvas.toDataURL('image/png');
+        document.head.appendChild(link);
+      } catch (e) {
+        // Abaikan jika browser membatasi canvas icon
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupAppleTouchIcon();
+      renderCurrentTab();
+    });
+  </script>
+</body>
+</html>
