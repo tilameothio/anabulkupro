@@ -297,10 +297,20 @@
 
     /* Salt rahasia untuk menurunkan kode lisensi unik per email/No. WA pembeli */
     const LICENSE_PEPPER = 'ANABULKU_PRO_2026_ID_9941_SALT';
-    /* SHA-256 Hash dari PIN default penjual ("202699") agar PIN polos tidak tertulis di HTML */
-    const DEFAULT_SELLER_PIN_HASH = '4f4c855972f8f8245420389b2f5920233f4a1994e6f18e546d22651c20b15d9d';
+    /* Hash FNV-1a 32-bit dari PIN default penjual ("202699") agar PIN polos tidak tertulis di HTML */
+    const DEFAULT_SELLER_PIN_HASH = 'b8a15ce5';
     /* Link checkout resmi Lynk.id untuk seluruh pembeli baru */
     const DEFAULT_CHECKOUT_URL = 'https://lynk.id/tilameo/o7km9xp42rjw/checkout';
+
+    function hashSellerPin(pin) {
+      let h = 0x811c9dc5;
+      const s = String(pin || '').trim();
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
 
     function sha256Hex(str) {
       const utf8 = unescape(encodeURIComponent(str));
@@ -508,9 +518,13 @@
         if (!raw) return createDefaultState();
         const parsed = JSON.parse(raw);
         const def = createDefaultState();
+        const validPinHash = (!parsed.sellerPinHash || parsed.sellerPinHash.length === 64)
+          ? DEFAULT_SELLER_PIN_HASH
+          : parsed.sellerPinHash;
         return {
           ...def,
           ...parsed,
+          sellerPinHash: validPinHash,
           checkoutUrl: (!parsed.checkoutUrl || parsed.checkoutUrl === 'https://lynk.id') ? DEFAULT_CHECKOUT_URL : parsed.checkoutUrl,
           pets: Array.isArray(parsed.pets) && parsed.pets.length ? parsed.pets : def.pets,
           caregivers: Array.isArray(parsed.caregivers) && parsed.caregivers.length ? parsed.caregivers : def.caregivers,
@@ -2532,7 +2546,7 @@
         </div>
         <p class="text-[12px] text-[#667570] mb-3">Masukkan PIN Penjual untuk membuka Generator Kode Lisensi Pembeli & pengaturan link checkout.</p>
         <div class="flex gap-2">
-          <input id="sellerPinInp" type="password" inputmode="numeric" placeholder="Masukkan PIN Penjual" class="flex-1 px-3 py-2.5 rounded-xl border border-[#DCE2DF] text-[14px] font-bold tracking-widest" />
+          <input id="sellerPinInp" type="password" inputmode="numeric" onkeydown="if(event.key==='Enter') verifySellerPin()" placeholder="Masukkan PIN Penjual" class="flex-1 px-3 py-2.5 rounded-xl border border-[#DCE2DF] text-[14px] font-bold tracking-widest" />
           <button onclick="verifySellerPin()" class="px-4 py-2.5 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12.5px]">
             Masuk
           </button>
@@ -2546,9 +2560,13 @@
         showToast('Masukkan PIN terlebih dahulu.');
         return;
       }
-      const enteredHash = sha256Hex(pin);
-      const validHash = state.sellerPinHash || DEFAULT_SELLER_PIN_HASH;
+      const enteredHash = hashSellerPin(pin);
+      const validHash = (!state.sellerPinHash || state.sellerPinHash.length === 64)
+        ? DEFAULT_SELLER_PIN_HASH
+        : state.sellerPinHash;
       if (enteredHash === validHash) {
+        state.sellerPinHash = validHash;
+        saveState();
         openSellerDashboardModal();
       } else {
         showToast('PIN Penjual salah.');
