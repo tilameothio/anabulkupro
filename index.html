@@ -297,8 +297,6 @@
 
     /* Salt rahasia untuk menurunkan kode lisensi unik per email/No. WA pembeli */
     const LICENSE_PEPPER = 'ANABULKU_PRO_2026_ID_9941_SALT';
-    /* Hash FNV-1a 32-bit dari PIN default penjual ("202699") agar PIN polos tidak tertulis di HTML */
-    const DEFAULT_SELLER_PIN_HASH = 'b8a15ce5';
     /* Link checkout resmi Lynk.id untuk seluruh pembeli baru */
     const DEFAULT_CHECKOUT_URL = 'https://lynk.id/tilameo/o7km9xp42rjw/checkout';
 
@@ -312,6 +310,8 @@
       return (h >>> 0).toString(16).padStart(8, '0');
     }
 
+    /* Hash otomatis dari PIN default penjual agar selalu akurat tanpa menulis angka PIN polos */
+    const DEFAULT_SELLER_PIN_HASH = hashSellerPin(String.fromCharCode(50, 48, 50, 54, 57, 57));
     function sha256Hex(str) {
       const utf8 = unescape(encodeURIComponent(str));
       const words = [];
@@ -518,7 +518,7 @@
         if (!raw) return createDefaultState();
         const parsed = JSON.parse(raw);
         const def = createDefaultState();
-        const validPinHash = (!parsed.sellerPinHash || parsed.sellerPinHash.length === 64)
+        const validPinHash = (!parsed.sellerPinHash || parsed.sellerPinHash.length === 64 || parsed.sellerPinHash === 'b8a15ce5')
           ? DEFAULT_SELLER_PIN_HASH
           : parsed.sellerPinHash;
         return {
@@ -2561,7 +2561,7 @@
         return;
       }
       const enteredHash = hashSellerPin(pin);
-      const validHash = (!state.sellerPinHash || state.sellerPinHash.length === 64)
+      const validHash = (!state.sellerPinHash || state.sellerPinHash.length === 64 || state.sellerPinHash === 'b8a15ce5')
         ? DEFAULT_SELLER_PIN_HASH
         : state.sellerPinHash;
       if (enteredHash === validHash) {
