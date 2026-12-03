@@ -307,8 +307,9 @@
       return (h >>> 0).toString(16).padStart(8, '0');
     }
 
-    /* Hash otomatis dari PIN rahasia penjual baru (202401) tanpa menulis angka PIN polos */
+    /* Hash otomatis dari PIN rahasia penjual (202401) */
     const DEFAULT_SELLER_PIN_HASH = hashSellerPin(String.fromCharCode(50, 48, 50, 52, 48, 49));
+
     function sha256Hex(str) {
       const utf8 = unescape(encodeURIComponent(str));
       const words = [];
@@ -369,12 +370,17 @@
 
     function normalizeBuyerIdentity(raw) {
       let clean = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
-      /* Jika input berupa nomor HP/WA Indonesia (08xxx atau +628xxx), samakan format ke 628xxx */
       if (/^(\+62|62|0)8[0-9]{7,13}$/.test(clean)) {
         clean = clean.replace(/^\+/, '');
         if (clean.startsWith('0')) clean = '62' + clean.slice(1);
       }
       return clean;
+    }
+
+    function normalizeIndoPhone(raw) {
+      let digits = String(raw || '').replace(/[^0-9]/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      return digits;
     }
 
     function generateLicenseForIdentity(rawIdentity) {
@@ -537,12 +543,12 @@
     let currentTab = 'beranda';
     let healthSubTab = 'berat';
     let calYear = new Date().getFullYear();
-    let calMonth = new Date().getMonth(); // 0..11
+    let calMonth = new Date().getMonth();
     let selectedCalDate = getRelativeDate(0);
-    let calCategoryFilter = 'semua'; // semua | vaksin | obat | keluhan
+    let calCategoryFilter = 'semua';
     let calDetailFilter = '';
-    let calPetFilter = 'current'; // current | all
-    let expensePetFilter = 'ALL_TX'; // ALL_TX | <petId>
+    let calPetFilter = 'current';
+    let expensePetFilter = 'ALL_TX';
 
     function saveState() {
       try {
@@ -642,11 +648,13 @@
     function copyTextSafe(text, successMsg = 'Disalin ke clipboard!') {
       const ta = document.createElement('textarea');
       ta.value = text;
+      ta.setAttribute('readonly', '');
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.focus();
       ta.select();
+      ta.setSelectionRange(0, text.length);
       try {
         document.execCommand('copy');
         showToast(successMsg);
@@ -782,7 +790,7 @@
         `;
       }).join('');
 
-      const addLabel = (!isPro() && state.pets.length >= 1) ? '+ Anabul 👑' : '+ Anabul';
+      const addLabel = (!isPro() && state.pets.length >= 1) ? '+ Anabul ke-2 👑' : '+ Anabul';
       return `
         <div class="pill-scroll mb-3">
           ${pills}
@@ -794,7 +802,7 @@
     }
 
     /* =========================================================================
-       4. TAB 1: BERANDA (KARTU KESEHATAN & RINGKASAN)
+       4. TAB 1: BERANDA (KARTU KESEHATAN, AKSI CEPAT & BUNDEL PERAWATAN)
        ========================================================================= */
     function renderBeranda() {
       const pet = getActivePet();
@@ -803,62 +811,67 @@
       const petWeights = state.weights
         .filter(w => w.petId === pet.id)
         .sort((a, b) => b.date.localeCompare(a.date));
-      const latestWeight = petWeights[0] ? `${petWeights[0].weight} kg` : 'Belum diisi';
-
-      const upcomingVax = state.vaccines
-        .filter(v => v.petId === pet.id && !v.done)
-        .sort((a, b) => (a.nextDate || '').localeCompare(b.nextDate || ''));
+      const latestW = petWeights[0];
 
       const activeSymptoms = state.symptoms
         .filter(s => s.petId === pet.id && !s.resolved)
         .sort((a, b) => b.date.localeCompare(a.date));
 
+      const upcomingVaccines = state.vaccines
+        .filter(v => v.petId === pet.id && !v.done)
+        .sort((a, b) => (a.nextDate || a.date).localeCompare(b.nextDate || b.date));
+
       const avatarHtml = pet.photo
-        ? `<img src="${pet.photo}" alt="${escHtml(pet.name)}" class="w-16 h-16 rounded-2xl object-cover border border-[#EAE4DB]" />`
-        : `<div class="w-16 h-16 rounded-2xl bg-[#E8F1EE] flex items-center justify-center text-3xl border border-[#D4E4DF]">${escHtml(pet.emoji || '🐾')}</div>`;
+        ? `<img src="${escHtml(pet.photo)}" alt="${escHtml(pet.name)}" class="w-16 h-16 rounded-2xl object-cover border border-[#E5EAE7] shrink-0" />`
+        : `<div class="w-16 h-16 rounded-2xl bg-[#E6F0ED] flex items-center justify-center text-3xl shrink-0 border border-[#D4E4DF]">${escHtml(pet.emoji || '🐾')}</div>`;
+
+      const proActive = isPro();
 
       return `
         ${renderPetSelectorStrip()}
 
         <!-- Kartu Kesehatan Digital -->
         <div class="ios-card p-4 mb-3">
-          <div class="flex items-start gap-3">
-            ${avatarHtml}
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <h2 class="text-[18px] font-extrabold text-[#1F2926] truncate">${escHtml(pet.name)}</h2>
-                <button onclick="openPetFormModal('${pet.id}')" class="text-[11px] font-bold text-[#4A7C6F] bg-[#F0F6F4] px-2.5 py-1 rounded-full shrink-0">
-                  ✎ Edit
-                </button>
-              </div>
-              <p class="text-[12px] font-semibold text-[#667570] truncate">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')}</p>
-              <div class="flex flex-wrap gap-1.5 mt-2">
-                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#F6F8F6] text-[#1F2926]">🎂 ${calculateAge(pet.dob)}</span>
-                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#F6F8F6] text-[#1F2926]">⚖️ ${latestWeight}</span>
-                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${pet.neutered ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF5EA] text-[#9A6018]'}">
-                  ${pet.neutered ? '✓ Sudah Steril' : 'Belum Steril'}
-                </span>
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${avatarHtml}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h2 class="text-[18px] font-extrabold text-[#1F2926] truncate">${escHtml(pet.name)}</h2>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${pet.neutered ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FAF3E6] text-[#8F5B00]'}">
+                    ${pet.neutered ? '✓ Sudah Steril' : 'Belum Steril'}
+                  </span>
+                </div>
+                <div class="text-[12px] font-medium text-[#667570] truncate">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')}</div>
+                <div class="text-[11.5px] font-bold text-[#4A7C6F] mt-0.5">${escHtml(pet.gender)} • Umur ${calculateAge(pet.dob)}</div>
               </div>
             </div>
-          </div>
-
-          <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2 text-[11.5px]">
-            <div class="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB]">
-              <div class="text-[10px] font-bold text-[#667570]">ALERGI / PANTANGAN</div>
-              <div class="font-bold text-[#1F2926] mt-0.5 truncate">${escHtml(pet.allergies || 'Tidak ada')}</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB]">
-              <div class="text-[10px] font-bold text-[#667570]">DOKTER / KLINIK VET</div>
-              <div class="font-bold text-[#1F2926] mt-0.5 truncate">${escHtml(pet.vetName || 'Belum diisi')}</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 mt-3">
-            <button onclick="openFullHealthCardModal('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#F6F8F6] border border-[#E2E8E5] text-[#1F2926] font-bold text-[12px]">
-              🪪 Lihat Kartu Penuh
+            <button onclick="openPetFormModal('${pet.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926] shrink-0">
+              ✎ Edit
             </button>
-            <button onclick="shareCardToVet('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
-              💬 Bagikan ke Vet
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB] text-center mb-3">
+            <div>
+              <div class="text-[10px] font-bold text-[#667570]">Berat Terakhir</div>
+              <div class="text-[13.5px] font-extrabold text-[#1F2926] mt-0.5">${latestW ? latestW.weight + ' kg' : '-'}</div>
+            </div>
+            <div class="border-x border-[#EAE4DB]">
+              <div class="text-[10px] font-bold text-[#667570]">Alergi / Catatan</div>
+              <div class="text-[12px] font-extrabold text-[#1F2926] mt-0.5 truncate px-1">${escHtml(pet.allergies || 'Tidak ada')}</div>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold text-[#667570]">Klinik Vet</div>
+              <div class="text-[12px] font-extrabold text-[#4A7C6F] mt-0.5 truncate px-1">${escHtml(pet.vetName || 'Belum diisi')}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openFullHealthCardModal('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px] flex items-center justify-center gap-1.5">
+              <span>🪪</span><span>Lihat Kartu Penuh</span>
+            </button>
+            <button onclick="shareHealthCardToVet('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#E6F0ED] text-[#376156] font-bold text-[12px] flex items-center justify-center gap-1.5">
+              <span>💬</span><span>Bagikan ke Vet</span>
             </button>
           </div>
         </div>
@@ -883,96 +896,117 @@
           </button>
         </div>
 
-        <!-- Pemantauan Keluhan Aktif -->
-        ${activeSymptoms.length > 0 ? `
-          <div class="p-3.5 rounded-2xl bg-[#FFF6F2] border border-[#F5D6C8] mb-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[12px] font-extrabold text-[#B54B2A]">⚠️ Pantauan Gejala Aktif (${activeSymptoms.length})</span>
-              <button onclick="switchTab('kesehatan'); setHealthSubTab('keluhan');" class="text-[11px] font-bold text-[#B54B2A] underline">Detail</button>
-            </div>
-            ${activeSymptoms.slice(0, 2).map(s => `
-              <div class="bg-white/85 rounded-xl p-2.5 mt-1.5 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-[12px] font-bold text-[#1F2926] truncate">${escHtml((s.tags || []).join(', ') || 'Keluhan')}</div>
-                  <div class="text-[10.5px] text-[#667570] truncate">${formatDateIndo(s.date)} • ${escHtml(s.notes || s.severity)}</div>
+        ${!proActive ? `
+          <!-- Banner Ajakan Upgrade PRO (Tampil Elegan di Mode Gratis) -->
+          <div onclick="openUpgradeProModal()" class="cursor-pointer p-3.5 rounded-2xl bg-gradient-to-r from-[#FAF8F5] to-[#FFF9EB] border border-[#EADBB8] mb-3 active:scale-[0.99] transition">
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF0C2] text-[#8F5B00]">👑 ANABULKU PRO</span>
+                  <span class="text-[10.5px] font-bold text-[#667570]">Sekali Bayar • Seumur Hidup</span>
                 </div>
-                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[10.5px] font-bold shrink-0">
-                  ✓ Sembuh
-                </button>
+                <div class="text-[13px] font-extrabold text-[#1F2926] leading-snug">
+                  Pelihara Lebih dari 1 Anabul? Buka Semua Fitur PRO
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-2 text-[10.5px] font-bold text-[#376156]">
+                  <span class="px-2 py-0.5 rounded-lg bg-white/90 border border-[#E5EAE7]">🐾 Anabul Unlimited</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-white/90 border border-[#E5EAE7]">🔍 Filter Gejala</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-white/90 border border-[#E5EAE7]">🚨 Checklist IGD</span>
+                </div>
               </div>
-            `).join('')}
+              <span class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11px] font-extrabold shrink-0 self-center shadow-2xs">
+                Lihat ›
+              </span>
+            </div>
           </div>
         ` : ''}
 
-        <!-- Pengingat Vaksin & Obat Mendatang -->
-        <div class="ios-card p-4">
+        <!-- Pemantauan Keluhan Aktif -->
+        <div class="ios-card p-4 mb-3">
           <div class="flex items-center justify-between mb-2.5">
-            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">📅 Jadwal Vaksin & Obat</h3>
-            <button onclick="switchTab('kesehatan'); setHealthSubTab('vaksin');" class="text-[11.5px] font-bold text-[#4A7C6F]">Semua →</button>
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🩺 Keluhan Sedang Dipantau</h3>
+            <button onclick="openSymptomModal()" class="text-[11.5px] font-bold text-[#4A7C6F]">+ Catat</button>
           </div>
-          ${upcomingVax.length === 0 ? `
-            <p class="text-[12px] text-[#667570] py-2">Semua jadwal vaksin & obat cacing sudah selesai. 🎉</p>
-          ` : upcomingVax.slice(0, 3).map(v => {
-            const diff = daysUntil(v.nextDate);
-            const badgeCls = diff < 0
-              ? 'bg-[#FDECEC] text-[#B93838]'
-              : diff <= 7
-                ? 'bg-[#FFF4E2] text-[#A66314]'
-                : 'bg-[#E6F0ED] text-[#376156]';
-            const badgeTxt = diff < 0
-              ? `Terlewat ${Math.abs(diff)} hr`
-              : diff === 0
-                ? 'Hari ini'
-                : `${diff} hari lagi`;
-            return `
-              <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span>${v.category === 'obat' ? '💊' : '💉'}</span>
-                    <span class="text-[12.5px] font-bold text-[#1F2926] truncate">${escHtml(v.title)}</span>
+          ${activeSymptoms.length ? activeSymptoms.map(s => `
+            <div class="p-3 rounded-2xl bg-[#FFF8F6] border border-[#F5DFD6] mb-2 last:mb-0">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[12.5px] font-extrabold text-[#B93838]">${escHtml((s.tags || []).join(', ') || 'Keluhan')}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#B93838] border border-[#F5DFD6]">${escHtml(s.severity || 'Ringan')}</span>
                   </div>
-                  <div class="text-[11px] text-[#667570] mt-0.5">Jadwal: ${formatDateIndo(v.nextDate)}</div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(s.date)} • Dicatat ${escHtml(s.by || 'Saya')}</div>
+                  ${s.notes ? `<div class="text-[11.5px] text-[#1F2926] mt-1">${escHtml(s.notes)}</div>` : ''}
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
-                  <button onclick="markVaccineDone('${v.id}')" class="w-7 h-7 rounded-full bg-[#F6F8F6] border border-[#DCE2DF] text-[#4A7C6F] font-bold text-xs" title="Tandai Selesai">✓</button>
-                </div>
+                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE2DF] text-[#376156] text-[11px] font-bold shrink-0">
+                  ✓ Sembuh
+                </button>
               </div>
-            `;
-          }).join('')}
+            </div>
+          `).join('') : `
+            <div class="text-[12px] text-[#667570] py-2">Tidak ada keluhan aktif. ${escHtml(pet.name)} dalam kondisi baik! 🐾</div>
+          `}
         </div>
 
-        <!-- Bundel Sistem Perawatan (Langsung di Beranda) -->
-        <div class="ios-card p-4 mt-3">
+        <!-- Jadwal Vaksin & Obat Terdekat -->
+        <div class="ios-card p-4 mb-3">
           <div class="flex items-center justify-between mb-2.5">
-            <div>
-              <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🎁 Bundel Sistem Perawatan</h3>
-              <p class="text-[11px] text-[#667570]">Panduan pasang, darurat IGD vet & kalkulator biaya</p>
-            </div>
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">💉 Jadwal Vaksin & Obat Terdekat</h3>
+            <button onclick="switchTab('kalender')" class="text-[11.5px] font-bold text-[#4A7C6F]">Kalender →</button>
+          </div>
+          ${upcomingVaccines.length ? upcomingVaccines.slice(0, 3).map(v => {
+            const targetDate = v.nextDate || v.date;
+            const dLeft = daysUntil(targetDate);
+            const badgeCls = dLeft < 0 ? 'bg-[#FDECEC] text-[#B93838]' : dLeft <= 7 ? 'bg-[#FFF4D6] text-[#8F5B00]' : 'bg-[#E6F0ED] text-[#376156]';
+            const badgeTxt = dLeft < 0 ? `Terlewat ${Math.abs(dLeft)} hr` : dLeft === 0 ? 'Hari ini' : `${dLeft} hari lagi`;
+            return `
+              <div class="flex items-center justify-between gap-2 py-2.5 border-b border-gray-100 last:border-none">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm">${v.category === 'obat' ? '💊' : '💉'}</span>
+                    <span class="text-[12.5px] font-extrabold text-[#1F2926] truncate">${escHtml(v.title)}</span>
+                  </div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(targetDate)} • <span class="font-bold px-1.5 py-0.5 rounded-md ${badgeCls}">${badgeTxt}</span></div>
+                </div>
+                <button onclick="toggleVaccineDone('${v.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] hover:bg-[#E6F0ED] text-[#376156] text-[11px] font-bold shrink-0">
+                  ✓ Selesai
+                </button>
+              </div>
+            `;
+          }).join('') : `
+            <div class="text-[12px] text-[#667570] py-2">Semua jadwal vaksin & obat sudah selesai.</div>
+          `}
+        </div>
+
+        <!-- Bundel Sistem Perawatan (3 Modul Praktis di Beranda) -->
+        <div class="ios-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🎁 Bundel Sistem Perawatan</h3>
+            <span class="text-[10.5px] font-bold text-[#667570]">3 Alat Bantu</span>
           </div>
           <div class="space-y-2 text-[12px]">
-            <button onclick="openBundleGuideModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between gap-2 active:scale-[0.99] transition">
-              <div class="min-w-0">
+            <button onclick="openBundleGuideModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between">
+              <div>
                 <div class="font-extrabold text-[#1F2926]">📲 1. Panduan Pasang & Backup Cloud</div>
-                <div class="text-[11px] text-[#667570] truncate">Langkah pasang di iPhone/Android & jaga data lokal</div>
+                <div class="text-[11px] text-[#667570]">Cara pasang di iPhone/Android & menjaga data lokal</div>
               </div>
-              <span class="font-extrabold text-[#4A7C6F] shrink-0">Buka ›</span>
+              <span class="font-extrabold text-[#4A7C6F] shrink-0 ml-2">Buka ›</span>
             </button>
 
-            <button onclick="openBundleEmergencyModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between gap-2 active:scale-[0.99] transition">
-              <div class="min-w-0">
+            <button onclick="openBundleEmergencyModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between">
+              <div>
                 <div class="font-extrabold text-[#1F2926]">🚨 2. Checklist Tanda Bahaya IGD Vet</div>
-                <div class="text-[11px] text-[#667570] truncate">Tandai gejala darurat & kirim langsung ke WA Vet</div>
+                <div class="text-[11px] text-[#667570]">Evaluasi gejala darurat & kirim ke WhatsApp Vet</div>
               </div>
-              <span class="font-extrabold text-[#4A7C6F] shrink-0">${isPro() ? 'Buka ›' : '👑 Pro ›'}</span>
+              <span class="font-extrabold text-[#4A7C6F] shrink-0 ml-2">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
             </button>
 
-            <button onclick="openBundleBudgetCalcModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between gap-2 active:scale-[0.99] transition">
-              <div class="min-w-0">
+            <button onclick="openBundleBudgetCalcModal()" class="w-full p-3 rounded-2xl oat-card text-left flex items-center justify-between">
+              <div>
                 <div class="font-extrabold text-[#1F2926]">📊 3. Kalkulator Anggaran Tahunan</div>
-                <div class="text-[11px] text-[#667570] truncate">Estimasi biaya pakan, pasir, vaksin & steril</div>
+                <div class="text-[11px] text-[#667570]">Estimasi biaya pakan, pasir, vaksin & perawatan</div>
               </div>
-              <span class="font-extrabold text-[#4A7C6F] shrink-0">${isPro() ? 'Buka ›' : '👑 Pro ›'}</span>
+              <span class="font-extrabold text-[#4A7C6F] shrink-0 ml-2">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
             </button>
           </div>
         </div>
@@ -980,7 +1014,7 @@
     }
 
     /* =========================================================================
-       5. TAB 2: KESEHATAN (BERAT, VAKSIN, OBAT, KELUHAN)
+       5. TAB 2: KESEHATAN (BERAT BADAN, VAKSIN, OBAT & KELUHAN)
        ========================================================================= */
     function setHealthSubTab(sub) {
       healthSubTab = sub;
@@ -992,448 +1026,167 @@
       if (!pet) return '';
 
       let bodyHtml = '';
-      if (healthSubTab === 'berat') bodyHtml = renderHealthWeightTab(pet);
-      else if (healthSubTab === 'vaksin') bodyHtml = renderHealthVaccineTab(pet, 'vaksin');
-      else if (healthSubTab === 'obat') bodyHtml = renderHealthVaccineTab(pet, 'obat');
-      else if (healthSubTab === 'keluhan') bodyHtml = renderHealthSymptomTab(pet);
+
+      if (healthSubTab === 'berat') {
+        const list = state.weights
+          .filter(w => w.petId === pet.id)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        let chartSvg = `<div class="text-[12px] text-[#667570] py-6 text-center">Belum ada data berat badan. Ketuk <b>+ Catat Berat</b> untuk mulai.</div>`;
+        if (list.length >= 1) {
+          const vals = list.map(x => Number(x.weight));
+          const minV = Math.max(0, Math.min(...vals) - 0.3);
+          const maxV = Math.max(...vals) + 0.3;
+          const span = Math.max(0.2, maxV - minV);
+          const W = 320;
+          const H = 110;
+          const padX = 24;
+          const padY = 18;
+
+          const pts = list.map((item, idx) => {
+            const x = list.length === 1
+              ? W / 2
+              : padX + (idx / (list.length - 1)) * (W - padX * 2);
+            const y = H - padY - ((Number(item.weight) - minV) / span) * (H - padY * 2);
+            return { x, y, w: item.weight, date: formatDateIndo(item.date) };
+          });
+
+          const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+          const circles = pts.map(p => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#4A7C6F" stroke="#FFFFFF" stroke-width="2" />
+            <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1F2926">${p.w}kg</text>
+          `).join('');
+
+          chartSvg = `
+            <svg viewBox="0 0 ${W} ${H}" class="w-full h-28 overflow-visible">
+              <line x1="16" y1="${H - padY}" x2="${W - 16}" y2="${H - padY}" stroke="#E5EAE7" stroke-dasharray="3 3" />
+              ${pts.length > 1 ? `<polyline fill="none" stroke="#4A7C6F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />` : ''}
+              ${circles}
+            </svg>
+          `;
+        }
+
+        const descList = [...list].reverse();
+        bodyHtml = `
+          <div class="ios-card p-4 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">📈 Grafik Berat Badan ${escHtml(pet.name)}</h3>
+              <button onclick="openWeightModal()" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold">+ Catat Berat</button>
+            </div>
+            ${chartSvg}
+          </div>
+
+          <div class="ios-card p-4">
+            <h4 class="text-[13px] font-extrabold text-[#1F2926] mb-2">Riwayat Timbangan</h4>
+            ${descList.length ? descList.map(w => `
+              <div class="flex items-center justify-between py-2.5 border-b border-gray-100 last:border-none">
+                <div>
+                  <div class="text-[13px] font-extrabold text-[#1F2926]">${w.weight} kg <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156] ml-1">${escHtml(w.condition || 'Ideal')}</span></div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(w.date)} • Oleh ${escHtml(w.by || 'Saya')}</div>
+                </div>
+                <button onclick="deleteRecord('weights', '${w.id}')" class="text-[11px] font-bold text-[#B93838] px-2 py-1">Hapus</button>
+              </div>
+            `).join('') : `<div class="text-[12px] text-[#667570]">Belum ada catatan berat badan.</div>`}
+          </div>
+        `;
+      } else if (healthSubTab === 'vaksin' || healthSubTab === 'obat') {
+        const isObat = healthSubTab === 'obat';
+        const items = state.vaccines
+          .filter(v => v.petId === pet.id && (isObat ? v.category === 'obat' : v.category !== 'obat'))
+          .sort((a, b) => (a.nextDate || a.date).localeCompare(b.nextDate || b.date));
+
+        bodyHtml = `
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">${isObat ? '💊 Obat Cacing & Kutu' : '💉 Riwayat & Jadwal Vaksin'}</h3>
+            <button onclick="openVaccineModal('${isObat ? 'obat' : 'vaksin'}')" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold">
+              + ${isObat ? 'Jadwal Obat' : 'Jadwal Vaksin'}
+            </button>
+          </div>
+          ${items.length ? items.map(v => `
+            <div class="ios-card p-3.5 mb-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[13px] font-extrabold text-[#1F2926]">${escHtml(v.title)}</span>
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${v.done ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF4D6] text-[#8F5B00]'}">
+                      ${v.done ? '✓ Selesai' : 'Terjadwal'}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-[#667570] mt-1">Pemberian: ${formatDateIndo(v.date)} • Lokasi: ${escHtml(v.clinic || '-')}</div>
+                  ${v.nextDate ? `<div class="text-[11.5px] font-bold text-[#4A7C6F] mt-0.5">Jadwal Berikutnya: ${formatDateIndo(v.nextDate)}</div>` : ''}
+                </div>
+                <div class="flex flex-col gap-1 shrink-0">
+                  <button onclick="toggleVaccineDone('${v.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
+                    ${v.done ? '↺ Ulang' : '✓ Selesai'}
+                  </button>
+                  <button onclick="deleteRecord('vaccines', '${v.id}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
+                </div>
+              </div>
+            </div>
+          `).join('') : `
+            <div class="ios-card p-4 text-[12px] text-[#667570]">Belum ada catatan ${isObat ? 'obat cacing/kutu' : 'vaksinasi'} untuk ${escHtml(pet.name)}.</div>
+          `}
+        `;
+      } else if (healthSubTab === 'keluhan') {
+        const list = state.symptoms
+          .filter(s => s.petId === pet.id)
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        bodyHtml = `
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🩺 Catatan Gejala & Keluhan</h3>
+            <button onclick="openSymptomModal()" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold">+ Catat Keluhan</button>
+          </div>
+          ${list.length ? list.map(s => `
+            <div class="ios-card p-3.5 mb-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[13px] font-extrabold text-[#1F2926]">${escHtml((s.tags || []).join(', ') || 'Keluhan')}</span>
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${s.resolved ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FDECEC] text-[#B93838]'}">
+                      ${s.resolved ? '✓ Sudah Sembuh' : `⚠️ Dipantau (${escHtml(s.severity || 'Ringan')})`}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-[#667570] mt-1">${formatDateIndo(s.date)} • Dicatat ${escHtml(s.by || 'Saya')}</div>
+                  ${s.notes ? `<div class="text-[12px] text-[#1F2926] mt-1.5 leading-relaxed">${escHtml(s.notes)}</div>` : ''}
+                </div>
+                <div class="flex flex-col gap-1 shrink-0">
+                  <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
+                    ${s.resolved ? '↺ Pantau' : '✓ Sembuh'}
+                  </button>
+                  <button onclick="deleteRecord('symptoms', '${s.id}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
+                </div>
+              </div>
+            </div>
+          `).join('') : `
+            <div class="ios-card p-4 text-[12px] text-[#667570]">Belum ada riwayat keluhan untuk ${escHtml(pet.name)}.</div>
+          `}
+        `;
+      }
 
       return `
         ${renderPetSelectorStrip()}
-
         <div class="segmented-ctrl grid-cols-4 mb-3">
           <button onclick="setHealthSubTab('berat')" class="seg-btn ${healthSubTab === 'berat' ? 'active' : ''}">⚖️ Berat</button>
           <button onclick="setHealthSubTab('vaksin')" class="seg-btn ${healthSubTab === 'vaksin' ? 'active' : ''}">💉 Vaksin</button>
           <button onclick="setHealthSubTab('obat')" class="seg-btn ${healthSubTab === 'obat' ? 'active' : ''}">💊 Obat</button>
           <button onclick="setHealthSubTab('keluhan')" class="seg-btn ${healthSubTab === 'keluhan' ? 'active' : ''}">🩺 Keluhan</button>
         </div>
-
         ${bodyHtml}
-      `;
-    }
-
-    function renderHealthWeightTab(pet) {
-      const list = state.weights
-        .filter(w => w.petId === pet.id)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      let chartSvg = '';
-      if (list.length >= 2) {
-        const vals = list.map(w => Number(w.weight));
-        const minV = Math.min(...vals) * 0.92;
-        const maxV = Math.max(...vals) * 1.08;
-        const span = Math.max(0.2, maxV - minV);
-        const W = 320, H = 110, padX = 24, padY = 18;
-        const pts = list.map((w, i) => {
-          const x = padX + (i / (list.length - 1)) * (W - padX * 2);
-          const y = H - padY - ((Number(w.weight) - minV) / span) * (H - padY * 2);
-          return { x, y, val: w.weight, date: formatDateIndo(w.date) };
-        });
-        const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-        chartSvg = `
-          <svg viewBox="0 0 ${W} ${H}" class="w-full h-28 overflow-visible">
-            <polyline fill="none" stroke="#4A7C6F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
-            ${pts.map(p => `
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#4A7C6F" stroke-width="2.5" />
-              <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2926">${p.val}kg</text>
-            `).join('')}
-          </svg>
-        `;
-      } else {
-        chartSvg = `<p class="text-[12px] text-[#667570] py-4 text-center">Catat minimal 2 data berat badan untuk melihat grafik tren pertumbuhan.</p>`;
-      }
-
-      const revList = [...list].reverse();
-      return `
-        <div class="ios-card p-4 mb-3">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h3 class="text-[14px] font-extrabold text-[#1F2926]">Grafik Berat Badan ${escHtml(pet.name)}</h3>
-              <p class="text-[11px] text-[#667570]">Pantau kenaikan & penurunan bobot berkala</p>
-            </div>
-            <button onclick="openWeightModal()" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
-              + Catat
-            </button>
-          </div>
-          <div class="oat-card p-3 mt-2">${chartSvg}</div>
-        </div>
-
-        <div class="ios-card p-4">
-          <h4 class="text-[13px] font-extrabold text-[#1F2926] mb-2">Riwayat Penimbangan</h4>
-          ${revList.length === 0 ? `<p class="text-[12px] text-[#667570]">Belum ada catatan berat badan.</p>` : revList.map(w => `
-            <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between">
-              <div>
-                <div class="text-[13px] font-extrabold text-[#1F2926]">${w.weight} kg <span class="text-[11px] font-semibold text-[#4A7C6F]">• ${escHtml(w.condition || 'Ideal')}</span></div>
-                <div class="text-[11px] text-[#667570]">${formatDateIndo(w.date)} • oleh ${escHtml(w.by || 'Saya')}</div>
-              </div>
-              <button onclick="deleteWeight('${w.id}')" class="text-[11px] text-gray-400 hover:text-red-600 px-2 py-1">Hapus</button>
-            </div>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    function renderHealthVaccineTab(pet, category) {
-      const label = category === 'obat' ? 'Obat Cacing & Vitamin' : 'Vaksinasi';
-      const icon = category === 'obat' ? '💊' : '💉';
-      const items = state.vaccines
-        .filter(v => v.petId === pet.id && (v.category || 'vaksin') === category)
-        .sort((a, b) => (a.nextDate || a.date || '').localeCompare(b.nextDate || b.date || ''));
-
-      return `
-        <div class="flex items-center justify-between mb-2.5">
-          <h3 class="text-[14px] font-extrabold text-[#1F2926]">${icon} Daftar ${label}</h3>
-          <button onclick="openVaccineModal('${category}')" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
-            + Tambah Jadwal
-          </button>
-        </div>
-
-        ${items.length === 0 ? `
-          <div class="ios-card p-5 text-center text-[12.5px] text-[#667570]">
-            Belum ada catatan ${label.toLowerCase()} untuk ${escHtml(pet.name)}.
-          </div>
-        ` : items.map(v => `
-          <div class="ios-card p-3.5 mb-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[13.5px] font-extrabold text-[#1F2926]">${escHtml(v.title)}</span>
-                  ${v.done ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156]">Selesai</span>' : ''}
-                </div>
-                <div class="text-[11.5px] text-[#667570] mt-1">
-                  Diberikan: <b>${formatDateIndo(v.date)}</b> • Berikutnya: <b>${formatDateIndo(v.nextDate)}</b>
-                </div>
-                <div class="text-[11px] text-[#667570] mt-0.5">Lokasi: ${escHtml(v.clinic || '-')} • oleh ${escHtml(v.by || 'Saya')}</div>
-              </div>
-              <div class="flex flex-col gap-1 shrink-0">
-                ${!v.done ? `<button onclick="markVaccineDone('${v.id}')" class="px-2.5 py-1 rounded-xl bg-[#4A7C6F] text-white text-[11px] font-bold">✓ Selesai</button>` : ''}
-                <button onclick="deleteVaccine('${v.id}')" class="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 text-[10.5px] font-bold">Hapus</button>
-              </div>
-            </div>
-          </div>
-        `).join('')}
-      `;
-    }
-
-    function renderHealthSymptomTab(pet) {
-      const items = state.symptoms
-        .filter(s => s.petId === pet.id)
-        .sort((a, b) => b.date.localeCompare(a.date));
-
-      return `
-        <div class="flex items-center justify-between mb-2.5">
-          <h3 class="text-[14px] font-extrabold text-[#1F2926]">🩺 Catatan Gejala & Keluhan</h3>
-          <button onclick="openSymptomModal()" class="px-3 py-1.5 rounded-full bg-[#4A7C6F] text-white text-[11.5px] font-bold">
-            + Catat Keluhan
-          </button>
-        </div>
-
-        ${items.length === 0 ? `
-          <div class="ios-card p-5 text-center text-[12.5px] text-[#667570]">
-            Belum ada catatan keluhan kesehatan. Semoga ${escHtml(pet.name)} selalu sehat! 🐾
-          </div>
-        ` : items.map(s => `
-          <div class="ios-card p-3.5 mb-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex flex-wrap gap-1 mb-1.5">
-                  ${(s.tags || []).map(tag => `<span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF2EC] text-[#B54B2A]">${escHtml(tag)}</span>`).join('')}
-                  <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full ${s.resolved ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF5EA] text-[#9A6018]'}">
-                    ${s.resolved ? '✓ Sudah Sembuh' : `Pantau (${escHtml(s.severity || 'Ringan')})`}
-                  </span>
-                </div>
-                <p class="text-[12px] text-[#1F2926] leading-relaxed">${escHtml(s.notes || 'Tidak ada catatan tambahan.')}</p>
-                <div class="text-[10.5px] text-[#667570] mt-1">${formatDateIndo(s.date)} • dicatat oleh ${escHtml(s.by || 'Saya')}</div>
-              </div>
-              <div class="flex flex-col gap-1 shrink-0">
-                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1 rounded-xl bg-[#F6F8F6] border border-[#DCE2DF] text-[10.5px] font-bold text-[#1F2926]">
-                  ${s.resolved ? 'Buka Lagi' : '✓ Sembuh'}
-                </button>
-                <button onclick="deleteSymptom('${s.id}')" class="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 text-[10.5px] font-bold">Hapus</button>
-              </div>
-            </div>
-          </div>
-        `).join('')}
       `;
     }
 
     /* =========================================================================
        6. TAB 3: KALENDER PERAWATAN & FILTER GEJALA
        ========================================================================= */
-    function buildCalendarEventsMap() {
-      const map = {};
-      const activePet = getActivePet();
-      const targetPetId = calPetFilter === 'all' ? null : (activePet ? activePet.id : null);
-
-      const pushEv = (dateStr, ev) => {
-        if (!dateStr) return;
-        if (targetPetId && ev.petId !== targetPetId) return;
-        if (calCategoryFilter !== 'semua' && ev.type !== calCategoryFilter) return;
-        if (calDetailFilter) {
-          const tags = ev.tags || [];
-          if (!tags.includes(calDetailFilter)) return;
-        }
-        if (!map[dateStr]) map[dateStr] = [];
-        map[dateStr].push(ev);
-      };
-
-      state.vaccines.forEach(v => {
-        const pName = state.pets.find(p => p.id === v.petId)?.name || 'Anabul';
-        const catType = (v.category || 'vaksin') === 'obat' ? 'obat' : 'vaksin';
-        if (v.done) {
-          const doneDate = v.date || v.nextDate;
-          pushEv(doneDate, {
-            id: v.id,
-            type: catType,
-            petId: v.petId,
-            petName: pName,
-            title: `${catType === 'obat' ? '💊' : '💉'} ${v.title}`,
-            sub: v.clinic ? `Lokasi: ${v.clinic}` : `Diberikan pada ${formatDateIndo(doneDate)}`,
-            done: true,
-            statusText: '✓ Sudah Selesai',
-            statusClass: 'bg-[#E6F0ED] text-[#376156]',
-            tags: []
-          });
-        } else {
-          const targetDate = v.nextDate || v.date;
-          const diff = daysUntil(targetDate);
-          const statusText = diff < 0
-            ? `⚠️ Terlewat ${Math.abs(diff)} hr`
-            : diff === 0
-              ? '⏰ Jadwal Hari Ini'
-              : `⏳ ${diff} hari lagi`;
-          const statusClass = diff < 0
-            ? 'bg-[#FDECEC] text-[#B93838]'
-            : diff <= 7
-              ? 'bg-[#FFF4E2] text-[#A66314]'
-              : 'bg-[#FFF5EA] text-[#9A6018]';
-          pushEv(targetDate, {
-            id: v.id,
-            type: catType,
-            petId: v.petId,
-            petName: pName,
-            title: `${catType === 'obat' ? '💊' : '💉'} ${v.title}`,
-            sub: v.clinic ? `Jadwal di ${v.clinic}` : 'Jadwal rutin berikutnya',
-            done: false,
-            statusText,
-            statusClass,
-            tags: []
-          });
-        }
-      });
-
-      state.symptoms.forEach(s => {
-        const pName = state.pets.find(p => p.id === s.petId)?.name || 'Anabul';
-        const isResolved = Boolean(s.resolved);
-        pushEv(s.date, {
-          id: s.id,
-          type: 'keluhan',
-          petId: s.petId,
-          petName: pName,
-          title: `🩺 ${(s.tags || []).join(', ') || 'Keluhan Kesehatan'}`,
-          sub: s.notes || `Tingkat: ${s.severity || 'Ringan'}`,
-          resolved: isResolved,
-          statusText: isResolved ? '✓ Sudah Sembuh' : `⚠️ Dipantau (${s.severity || 'Ringan'})`,
-          statusClass: isResolved ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FFF2EC] text-[#B54B2A]',
-          tags: s.tags || []
-        });
-      });
-
-      return map;
-    }
-
-    function renderKalender() {
-      const eventsMap = buildCalendarEventsMap();
-      const activeCalPet = getActivePet();
-
-      const calPetPillsHtml = state.pets.map(p => {
-        const active = calPetFilter === 'current' && activeCalPet && activeCalPet.id === p.id;
-        return `
-          <button onclick="selectCalPet('${p.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${active ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
-            <span>${escHtml(p.emoji || '🐾')}</span>
-            <span>${escHtml(p.name)}</span>
-          </button>
-        `;
-      }).join('');
-
-      const monthNames = [
-        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-      ];
-      const firstDay = new Date(calYear, calMonth, 1).getDay();
-      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-      const todayStr = getRelativeDate(0);
-
-      let gridCells = '';
-      for (let i = 0; i < firstDay; i++) {
-        gridCells += `<div class="h-11"></div>`;
-      }
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const dayEvs = eventsMap[dateStr] || [];
-        const isSelected = dateStr === selectedCalDate;
-        const isToday = dateStr === todayStr;
-
-        const hasVax = dayEvs.some(e => e.type === 'vaksin');
-        const hasObat = dayEvs.some(e => e.type === 'obat');
-        const hasKeluhan = dayEvs.some(e => e.type === 'keluhan');
-
-        gridCells += `
-          <button onclick="selectCalDate('${dateStr}')" class="h-11 rounded-2xl flex flex-col items-center justify-center relative transition ${isSelected ? 'bg-[#4A7C6F] text-white font-extrabold shadow-xs' : isToday ? 'bg-[#E6F0ED] text-[#376156] font-extrabold' : 'hover:bg-gray-100 text-[#1F2926] font-semibold'}">
-            <span class="text-[12.5px] leading-none">${d}</span>
-            <div class="flex items-center gap-0.5 mt-1 h-1.5">
-              ${hasVax ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-[#4A7C6F]'}"></span>` : ''}
-              ${hasObat ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-[#7C65B3]'}"></span>` : ''}
-              ${hasKeluhan ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-rose-200' : 'bg-[#D97757]'}"></span>` : ''}
-            </div>
-          </button>
-        `;
-      }
-
-      const selectedEvents = eventsMap[selectedCalDate] || [];
-
-      return `
-        <!-- Pilihan Anabul Dinamis & Tombol Hari Ini -->
-        <div class="flex items-center gap-2 mb-2.5">
-          <div class="pill-scroll flex-1">
-            <button onclick="selectCalPet('all')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${calPetFilter === 'all' ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
-              Semua Anabul
-            </button>
-            ${calPetPillsHtml}
-          </div>
-          <button onclick="jumpCalendarToday()" class="px-3 py-1.5 rounded-full bg-white border border-[#DCE2DF] text-[11.5px] font-bold text-[#4A7C6F] shrink-0">
-            Hari Ini
-          </button>
-        </div>
-
-        <!-- Filter Kategori Dasar -->
-        <div class="pill-scroll mb-2">
-          ${[
-            { id: 'semua', label: 'Semua Agenda' },
-            { id: 'vaksin', label: '💉 Vaksin' },
-            { id: 'obat', label: '💊 Obat' },
-            { id: 'keluhan', label: '🩺 Keluhan' }
-          ].map(c => `
-            <button onclick="setCalCategoryFilter('${c.id}')" class="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${calCategoryFilter === c.id ? 'bg-[#1F2926] text-white' : 'bg-white border border-[#E5EAE7] text-[#667570]'}">
-              ${c.label}
-            </button>
-          `).join('')}
-        </div>
-
-        <!-- Filter Gejala Spesifik (Freemium Pro Gate) -->
-        <div class="pill-scroll mb-3">
-          ${SYMPTOM_TAGS.map(tag => {
-            const active = calDetailFilter === tag;
-            return `
-              <button onclick="toggleCalDetailFilter('${tag}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 border ${active ? 'bg-[#D97757] text-white border-[#D97757]' : 'bg-[#FAF8F5] text-[#667570] border-[#EAE4DB]'}">
-                ${active ? '✓ ' : ''}${escHtml(tag)} ${!isPro() ? '👑' : ''}
-              </button>
-            `;
-          }).join('')}
-        </div>
-
-        <!-- Grid Kalender Bulanan -->
-        <div class="ios-card p-3.5 mb-3">
-          <div class="flex items-center justify-between mb-3">
-            <button onclick="prevCalMonth()" class="w-8 h-8 rounded-full bg-[#F6F8F6] font-extrabold text-[#1F2926]">‹</button>
-            <div class="text-[14px] font-extrabold text-[#1F2926]">${monthNames[calMonth]} ${calYear}</div>
-            <button onclick="nextCalMonth()" class="w-8 h-8 rounded-full bg-[#F6F8F6] font-extrabold text-[#1F2926]">›</button>
-          </div>
-
-          <div class="grid grid-cols-7 text-center text-[10.5px] font-bold text-[#667570] mb-1.5">
-            <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
-          </div>
-          <div class="grid grid-cols-7 gap-1">
-            ${gridCells}
-          </div>
-
-          <div class="flex items-center justify-center gap-4 mt-3 pt-2.5 border-t border-gray-100 text-[10.5px] font-semibold text-[#667570]">
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#4A7C6F]"></span>Vaksin</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#7C65B3]"></span>Obat</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#D97757]"></span>Keluhan</span>
-          </div>
-        </div>
-
-        <!-- Detail Agenda pada Tanggal Terpilih -->
-        <div class="ios-card p-4">
-          <div class="flex items-center justify-between gap-2 mb-2.5">
-            <div>
-              <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">Detail • ${getDayNameIndo(selectedCalDate)}, ${formatDateIndo(selectedCalDate)}</h3>
-              <p class="text-[11px] text-[#667570]">Ketuk status atau buka rincian di tab Kesehatan</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-1.5 mb-3">
-            <button onclick="openVaccineModal('vaksin', '${selectedCalDate}')" class="py-1.5 px-2 rounded-xl bg-[#F0F6F4] text-[#376156] font-bold text-[11px]">
-              + Vaksin
-            </button>
-            <button onclick="openVaccineModal('obat', '${selectedCalDate}')" class="py-1.5 px-2 rounded-xl bg-[#F3F0FA] text-[#5B468F] font-bold text-[11px]">
-              + Obat
-            </button>
-            <button onclick="openSymptomModal('${selectedCalDate}')" class="py-1.5 px-2 rounded-xl bg-[#FFF2EC] text-[#B54B2A] font-bold text-[11px]">
-              + Keluhan
-            </button>
-          </div>
-
-          ${selectedEvents.length === 0 ? `
-            <p class="text-[12px] text-[#667570] py-2">Tidak ada jadwal atau keluhan tercatat pada tanggal ini.</p>
-          ` : selectedEvents.map(ev => `
-            <div class="p-3 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB] mb-2 last:mb-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[12.5px] font-extrabold text-[#1F2926]">${escHtml(ev.title)}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E5EAE7] text-[#4A7C6F] shrink-0">${escHtml(ev.petName)}</span>
-              </div>
-              <p class="text-[11.5px] text-[#667570] mt-1">${escHtml(ev.sub)}</p>
-              <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[#EAE4DB] flex-wrap">
-                <span class="text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full ${ev.statusClass}">${escHtml(ev.statusText)}</span>
-                <div class="flex items-center gap-1.5">
-                  ${(ev.type === 'vaksin' || ev.type === 'obat') && !ev.done ? `
-                    <button onclick="markVaccineDone('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[10.5px] font-bold">
-                      ✓ Selesai
-                    </button>
-                  ` : ''}
-                  ${ev.type === 'keluhan' && !ev.resolved ? `
-                    <button onclick="toggleSymptomResolved('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[10.5px] font-bold">
-                      ✓ Sembuh
-                    </button>
-                  ` : ''}
-                  <button onclick="goToHealthFromCalendar('${ev.petId}', '${ev.type}')" class="px-2.5 py-1 rounded-lg bg-[#4A7C6F] text-white text-[10.5px] font-bold">
-                    🩺 Lihat di Kesehatan →
-                  </button>
-                </div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    function selectCalDate(dateStr) {
-      selectedCalDate = dateStr;
-      renderCurrentTab();
-    }
-
-    function selectCalPet(target) {
-      if (target === 'all') {
+    function setCalendarPetFilter(val) {
+      if (val === 'all') {
         calPetFilter = 'all';
       } else {
         calPetFilter = 'current';
-        state.activePetId = target;
+        state.activePetId = val;
         saveState();
       }
-      renderCurrentTab();
-    }
-
-    function setCalCategoryFilter(cat) {
-      calCategoryFilter = cat;
-      renderCurrentTab();
-    }
-
-    function toggleCalDetailFilter(tag) {
-      if (!isPro()) {
-        openUpgradeProModal(`Filter Gejala Spesifik "${tag}" di Kalender`);
-        return;
-      }
-      calDetailFilter = calDetailFilter === tag ? '' : tag;
       renderCurrentTab();
     }
 
@@ -1443,6 +1196,7 @@
         calMonth = 11;
         calYear -= 1;
       }
+      syncSelectedDateToViewedMonth();
       renderCurrentTab();
     }
 
@@ -1452,231 +1206,403 @@
         calMonth = 0;
         calYear += 1;
       }
+      syncSelectedDateToViewedMonth();
       renderCurrentTab();
     }
 
-    function jumpCalendarToday() {
-      const now = new Date();
-      calYear = now.getFullYear();
-      calMonth = now.getMonth();
-      selectedCalDate = getRelativeDate(0);
-      renderCurrentTab();
-    }
-
-    function goToHealthFromCalendar(petId, subTab) {
-      if (petId && state.pets.some(p => p.id === petId)) {
-        state.activePetId = petId;
-        saveState();
+    function syncSelectedDateToViewedMonth() {
+      const todayStr = getRelativeDate(0);
+      const viewedYm = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+      if (todayStr.startsWith(viewedYm)) {
+        selectedCalDate = todayStr;
+      } else if (!selectedCalDate.startsWith(viewedYm)) {
+        selectedCalDate = `${viewedYm}-01`;
       }
-      const targetSub = ['berat', 'vaksin', 'obat', 'keluhan'].includes(subTab) ? subTab : 'vaksin';
-      healthSubTab = targetSub;
-      switchTab('kesehatan');
     }
 
-    /* =========================================================================
-       7. TAB 4: PENGELUARAN & ANGGARAN (BIAYA ANABUL)
-       ========================================================================= */
-    function setExpensePetFilter(filterVal) {
-      expensePetFilter = filterVal;
+    function selectCalendarDate(dateStr) {
+      selectedCalDate = dateStr;
       renderCurrentTab();
     }
 
-    function renderPengeluaran() {
-      if (expensePetFilter !== 'ALL_TX' && !state.pets.some(p => p.id === expensePetFilter)) {
-        expensePetFilter = 'ALL_TX';
+    function setCalendarCategoryFilter(cat) {
+      calCategoryFilter = cat;
+      if (cat !== 'keluhan') calDetailFilter = '';
+      renderCurrentTab();
+    }
+
+    function setCalendarDetailFilter(tag) {
+      if (!isPro()) {
+        openUpgradeProModal('Filter Gejala Spesifik di Kalender');
+        return;
       }
+      calDetailFilter = calDetailFilter === tag ? '' : tag;
+      renderCurrentTab();
+    }
 
-      const isAllMode = expensePetFilter === 'ALL_TX';
-      const selectedPet = isAllMode ? null : state.pets.find(p => p.id === expensePetFilter);
-      const petCount = Math.max(1, state.pets.length);
+    function setExpensePetFilter(val) {
+      expensePetFilter = val;
+      renderCurrentTab();
+    }
 
-      const ym = getRelativeDate(0).slice(0, 7);
-      const monthNames = [
-        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-      ];
-      const [yStr, mStr] = ym.split('-');
-      const monthLabel = `${monthNames[Math.max(0, parseInt(mStr, 10) - 1)]} ${yStr}`;
+    function openEditBudgetModal() {
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🎯 Atur Target Biaya Bulanan</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Anggaran Bulanan Seluruh Anabul (Rp)</label>
+            <input id="editBudgetInp" type="number" inputmode="numeric" value="${Number(state.monthlyBudget) || 850000}" class="w-full px-3 py-2.5 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
+          </div>
+          <button onclick="saveMonthlyBudget()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Anggaran</button>
+        </div>
+      `);
+    }
 
-      const relevantExpenses = state.expenses
-        .filter(e => isAllMode || e.petId === expensePetFilter || e.petId === 'ALL')
-        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
+    function saveMonthlyBudget() {
+      const val = Number(document.getElementById('editBudgetInp')?.value);
+      if (!val || val <= 0) {
+        showToast('Masukkan nominal anggaran yang valid.');
+        return;
+      }
+      state.monthlyBudget = val;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Target anggaran bulanan diperbarui!');
+    }
 
-      const monthExpenses = relevantExpenses.filter(e => (e.date || '').startsWith(ym));
+    function renderKalender() {
+      const activePet = getActivePet();
+      const isAllPets = calPetFilter === 'all';
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const firstDayIdx = new Date(calYear, calMonth, 1).getDay();
+      const todayStr = getRelativeDate(0);
+      const ymPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
 
-      let totalMonthSpent = 0;
-      let directMonthSpent = 0;
-      let sharedMonthPortion = 0;
+      const eventsByDate = {};
+      const addEvent = (dateStr, ev) => {
+        if (!dateStr || !dateStr.startsWith(ymPrefix)) return;
+        if (!eventsByDate[dateStr]) eventsByDate[dateStr] = [];
+        eventsByDate[dateStr].push(ev);
+      };
 
-      const catTotals = {};
-      EXPENSE_CATEGORIES.forEach(c => { catTotals[c.id] = 0; });
-
-      monthExpenses.forEach(e => {
-        const rawAmt = Number(e.amount || 0);
-        const isShared = e.petId === 'ALL';
-        const effectiveAmt = (!isAllMode && isShared) ? (rawAmt / petCount) : rawAmt;
-
-        totalMonthSpent += effectiveAmt;
-        if (!isAllMode) {
-          if (isShared) sharedMonthPortion += effectiveAmt;
-          else directMonthSpent += effectiveAmt;
-        }
-
-        const catKey = catTotals[e.category] !== undefined ? e.category : 'pakan';
-        catTotals[catKey] += effectiveAmt;
+      state.vaccines.forEach(v => {
+        if (!isAllPets && activePet && v.petId !== activePet.id) return;
+        const evCat = v.category === 'obat' ? 'obat' : 'vaksin';
+        if (calCategoryFilter !== 'semua' && calCategoryFilter !== evCat) return;
+        const petObj = state.pets.find(p => p.id === v.petId);
+        const evDate = v.done ? v.date : (v.nextDate || v.date);
+        addEvent(evDate, {
+          type: evCat,
+          id: v.id,
+          petName: petObj?.name || 'Anabul',
+          petEmoji: petObj?.emoji || '🐾',
+          title: v.title,
+          sub: v.done ? `Selesai • ${v.clinic || 'Rumah'}` : `Terjadwal • ${v.clinic || 'Rumah'}`,
+          done: v.done
+        });
       });
 
-      const budgetTarget = Math.max(1, Number(state.monthlyBudget || 850000));
-      const pctUsed = Math.min(100, Math.round((totalMonthSpent / budgetTarget) * 100));
-      const isOverBudget = totalMonthSpent > budgetTarget;
-      const barColor = isOverBudget ? '#B93838' : pctUsed >= 85 ? '#D97757' : '#4A7C6F';
+      state.symptoms.forEach(s => {
+        if (!isAllPets && activePet && s.petId !== activePet.id) return;
+        if (calCategoryFilter !== 'semua' && calCategoryFilter !== 'keluhan') return;
+        if (calDetailFilter && !(s.tags || []).includes(calDetailFilter)) return;
+        const petObj = state.pets.find(p => p.id === s.petId);
+        addEvent(s.date, {
+          type: 'keluhan',
+          id: s.id,
+          petName: petObj?.name || 'Anabul',
+          petEmoji: petObj?.emoji || '🐾',
+          title: (s.tags || []).join(', ') || 'Keluhan',
+          sub: `${s.resolved ? 'Sudah Sembuh' : `Dipantau (${s.severity || 'Ringan'})`}${s.notes ? ' • ' + s.notes : ''}`,
+          resolved: s.resolved
+        });
+      });
 
-      const petFilterPills = state.pets.map(p => {
-        const active = expensePetFilter === p.id;
-        return `
-          <button onclick="setExpensePetFilter('${p.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${active ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
-            <span>${escHtml(p.emoji || '🐾')}</span>
-            <span>${escHtml(p.name)}</span>
+      let gridCells = '';
+      for (let i = 0; i < firstDayIdx; i++) {
+        gridCells += `<div class="h-11"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+        const dayEvs = eventsByDate[dStr] || [];
+        const isSel = selectedCalDate === dStr;
+        const isToday = todayStr === dStr;
+        const hasVax = dayEvs.some(e => e.type === 'vaksin');
+        const hasObat = dayEvs.some(e => e.type === 'obat');
+        const hasKel = dayEvs.some(e => e.type === 'keluhan');
+
+        gridCells += `
+          <button onclick="selectCalendarDate('${dStr}')" class="h-11 rounded-xl flex flex-col items-center justify-center relative transition ${isSel ? 'bg-[#4A7C6F] text-white font-extrabold shadow-xs' : isToday ? 'bg-[#E6F0ED] text-[#376156] font-extrabold' : 'hover:bg-[#F6F8F6] text-[#1F2926] font-semibold'}">
+            <span class="text-[12.5px] leading-none">${d}</span>
+            <div class="flex items-center gap-0.5 mt-1 h-1.5">
+              ${hasVax ? `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-white' : 'bg-[#4A7C6F]'}"></span>` : ''}
+              ${hasObat ? `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-amber-200' : 'bg-[#C6923A]'}"></span>` : ''}
+              ${hasKel ? `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-rose-200' : 'bg-[#D97757]'}"></span>` : ''}
+            </div>
           </button>
         `;
-      }).join('');
+      }
 
-      const activeCatRows = EXPENSE_CATEGORIES
-        .map(c => ({ ...c, total: catTotals[c.id] || 0 }))
-        .filter(c => c.total > 0)
-        .sort((a, b) => b.total - a.total);
+      const selEvents = eventsByDate[selectedCalDate] || [];
+      const petFilterStrip = `
+        <div class="pill-scroll mb-3">
+          ${state.pets.length > 1 ? `
+            <button onclick="setCalendarPetFilter('all')" class="px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${isAllPets ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+              Semua Anabul
+            </button>
+          ` : ''}
+          ${state.pets.map(p => {
+            const act = !isAllPets && activePet && activePet.id === p.id;
+            return `
+              <button onclick="setCalendarPetFilter('${p.id}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${act ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+                <span>${escHtml(p.emoji || '🐾')}</span>
+                <span>${escHtml(p.name)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
 
       return `
-        <!-- Filter Pill: Semua + Masing-masing Anabul -->
-        <div class="pill-scroll mb-3">
-          <button onclick="setExpensePetFilter('ALL_TX')" class="px-3.5 py-1.5 rounded-full text-[11.5px] font-bold shrink-0 transition ${isAllMode ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
-            Semua
-          </button>
-          ${petFilterPills}
+        ${petFilterStrip}
+
+        <!-- Filter Kategori Kalender -->
+        <div class="segmented-ctrl grid-cols-4 mb-2.5">
+          <button onclick="setCalendarCategoryFilter('semua')" class="seg-btn ${calCategoryFilter === 'semua' ? 'active' : ''}">Semua</button>
+          <button onclick="setCalendarCategoryFilter('vaksin')" class="seg-btn ${calCategoryFilter === 'vaksin' ? 'active' : ''}">💉 Vaksin</button>
+          <button onclick="setCalendarCategoryFilter('obat')" class="seg-btn ${calCategoryFilter === 'obat' ? 'active' : ''}">💊 Obat</button>
+          <button onclick="setCalendarCategoryFilter('keluhan')" class="seg-btn ${calCategoryFilter === 'keluhan' ? 'active' : ''}">🩺 Keluhan</button>
         </div>
 
-        <!-- Kartu Ringkasan Biaya & Anggaran Bulan Ini -->
-        <div class="ios-card p-4 mb-3">
-          <div class="flex items-start justify-between gap-2 mb-1">
-            <div>
-              <div class="text-[11px] font-bold text-[#667570] uppercase tracking-wide">
-                ${isAllMode ? `Total Biaya • ${monthLabel}` : `Estimasi Biaya ${escHtml(selectedPet.name)} • ${monthLabel}`}
-              </div>
-              <div class="text-[24px] font-extrabold text-[#1F2926] tracking-tight mt-0.5">${formatRupiah(totalMonthSpent)}</div>
-            </div>
-            <button onclick="openExpenseModal()" class="px-3.5 py-2 rounded-full bg-[#4A7C6F] text-white text-[12px] font-bold shrink-0 shadow-2xs">
-              + Catat Biaya
-            </button>
-          </div>
-
-          ${isAllMode ? `
-            <div class="mt-2.5">
-              <div class="flex items-center justify-between text-[11px] mb-1">
-                <span class="text-[#667570] font-semibold">Terpakai ${Math.round((totalMonthSpent / budgetTarget) * 100)}% dari ${formatRupiah(budgetTarget)}</span>
-                <button onclick="openBudgetModal()" class="text-[#4A7C6F] font-bold underline">🎯 Atur Target</button>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-[#E8EFEA] overflow-hidden">
-                <div class="h-full rounded-full transition-all duration-300" style="width: ${pctUsed}%; background-color: ${barColor};"></div>
-              </div>
-              <div class="text-[11px] mt-1.5 font-semibold ${isOverBudget ? 'text-[#B93838]' : 'text-[#376156]'}">
-                ${isOverBudget
-                  ? `⚠️ Melebihi anggaran sebesar ${formatRupiah(totalMonthSpent - budgetTarget)}`
-                  : `Sisa anggaran bulan ini: ${formatRupiah(budgetTarget - totalMonthSpent)}`}
-              </div>
-            </div>
-          ` : `
-            <div class="mt-2 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[11px] text-[#667570] space-y-0.5">
-              <div class="flex justify-between">
-                <span>Belanja khusus ${escHtml(selectedPet.name)}:</span>
-                <b class="text-[#1F2926]">${formatRupiah(directMonthSpent)}</b>
-              </div>
-              <div class="flex justify-between">
-                <span>Porsi belanja bersama (÷${petCount} anabul):</span>
-                <b class="text-[#4A7C6F]">${formatRupiah(sharedMonthPortion)}</b>
-              </div>
-            </div>
-          `}
-        </div>
-
-        <!-- Ringkasan per Kategori Bulan Ini -->
-        ${activeCatRows.length > 0 ? `
-          <div class="ios-card p-4 mb-3">
-            <h3 class="text-[13px] font-extrabold text-[#1F2926] mb-2.5">📊 Rincian Kategori (${monthLabel})</h3>
-            <div class="space-y-2.5">
-              ${activeCatRows.map(c => {
-                const sharePct = totalMonthSpent > 0 ? Math.round((c.total / totalMonthSpent) * 100) : 0;
-                return `
-                  <div>
-                    <div class="flex items-center justify-between text-[11.5px] mb-1">
-                      <span class="font-bold text-[#1F2926]">${c.icon} ${escHtml(c.name)} <span class="text-[#667570] font-semibold">(${sharePct}%)</span></span>
-                      <span class="font-extrabold text-[#1F2926]">${formatRupiah(c.total)}</span>
-                    </div>
-                    <div class="w-full h-1.5 rounded-full bg-[#F0F4F2] overflow-hidden">
-                      <div class="h-full rounded-full" style="width: ${sharePct}%; background-color: ${c.color};"></div>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+        ${calCategoryFilter === 'keluhan' ? `
+          <div class="pill-scroll mb-3">
+            ${SYMPTOM_TAGS.map(tag => {
+              const activeTag = calDetailFilter === tag;
+              return `
+                <button onclick="setCalendarDetailFilter('${escHtml(tag)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${activeTag ? 'bg-[#D97757] text-white' : 'bg-white border border-[#DCE2DF] text-[#1F2926]'}">
+                  ${escHtml(tag)} ${!isPro() ? '👑' : ''}
+                </button>
+              `;
+            }).join('')}
           </div>
         ` : ''}
 
-        <!-- Tombol Ekspor & Laporan Cepat -->
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          <button onclick="copyWhatsAppSummary()" class="py-2.5 px-3 rounded-2xl bg-white border border-[#E2E8E5] text-[#1F2926] font-bold text-[12px]">
-            💬 Salin Laporan WA
-          </button>
-          <button onclick="exportCSV()" class="py-2.5 px-3 rounded-2xl bg-white border border-[#E2E8E5] text-[#1F2926] font-bold text-[12px]">
-            📊 Export Excel / CSV
-          </button>
-        </div>
-
-        <!-- Daftar Riwayat Pengeluaran -->
-        <div class="ios-card p-4">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🧾 Riwayat Pengeluaran (${relevantExpenses.length})</h3>
+        <!-- Kotak Kalender Bulanan -->
+        <div class="ios-card p-3.5 mb-3">
+          <div class="flex items-center justify-between mb-3">
+            <button onclick="prevCalMonth()" class="w-8 h-8 rounded-xl bg-[#F6F8F6] font-extrabold text-[#1F2926]">‹</button>
+            <div class="text-[14px] font-extrabold text-[#1F2926]">${monthNames[calMonth]} ${calYear}</div>
+            <button onclick="nextCalMonth()" class="w-8 h-8 rounded-xl bg-[#F6F8F6] font-extrabold text-[#1F2926]">›</button>
           </div>
 
-          ${relevantExpenses.length === 0 ? `
-            <p class="text-[12px] text-[#667570] py-3 text-center">Belum ada catatan biaya. Ketuk <b>+ Catat Biaya</b> di atas untuk mulai mencatat.</p>
-          ` : relevantExpenses.map(e => {
+          <div class="grid grid-cols-7 text-center text-[10.5px] font-bold text-[#667570] mb-1.5">
+            <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1">
+            ${gridCells}
+          </div>
+
+          <div class="flex items-center justify-center gap-4 mt-3 pt-2.5 border-t border-gray-100 text-[10.5px] font-bold text-[#667570]">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#4A7C6F]"></span> Vaksin</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#C6923A]"></span> Obat</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#D97757]"></span> Keluhan</span>
+          </div>
+        </div>
+
+        <!-- Detail Tanggal Dipilih -->
+        <div class="ios-card p-4">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div>
+              <div class="text-[13px] font-extrabold text-[#1F2926]">${getDayNameIndo(selectedCalDate)}, ${formatDateIndo(selectedCalDate)}</div>
+              <div class="text-[11px] text-[#667570]">${selEvents.length ? `${selEvents.length} agenda / catatan` : 'Tidak ada jadwal pada tanggal ini'}</div>
+            </div>
+            <button onclick="openSymptomModal('${selectedCalDate}')" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold shrink-0">
+              + Catat
+            </button>
+          </div>
+
+          ${selEvents.length ? selEvents.map(ev => {
+            const icon = ev.type === 'vaksin' ? '💉' : ev.type === 'obat' ? '💊' : '🩺';
+            return `
+              <div class="p-3 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB] mb-2 last:mb-0 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[12.5px] font-extrabold text-[#1F2926]">${icon} ${escHtml(ev.title)}</div>
+                  <div class="text-[11px] font-bold text-[#4A7C6F] mt-0.5">${escHtml(ev.petEmoji)} ${escHtml(ev.petName)}</div>
+                  <div class="text-[11px] text-[#667570] mt-0.5">${escHtml(ev.sub)}</div>
+                </div>
+                ${ev.type === 'keluhan'
+                  ? `<button onclick="toggleSymptomResolved('${ev.id}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.resolved ? '↺ Pantau' : '✓ Sembuh'}</button>`
+                  : `<button onclick="toggleVaccineDone('${ev.id}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.done ? '↺ Ulang' : '✓ Selesai'}</button>`
+                }
+              </div>
+            `;
+          }).join('') : `
+            <div class="text-[12px] text-[#667570] py-2">Ketuk <b>+ Catat</b> di atas jika ingin menambahkan keluhan pada tanggal ini.</div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPengeluaran() {
+      const ym = getRelativeDate(0).slice(0, 7);
+      const petCount = Math.max(1, state.pets.length);
+      let isAllFilter = expensePetFilter === 'ALL_TX';
+      let selectedPet = !isAllFilter ? state.pets.find(p => p.id === expensePetFilter) : null;
+      if (!isAllFilter && !selectedPet) {
+        expensePetFilter = 'ALL_TX';
+        isAllFilter = true;
+      }
+
+      /* Filter transaksi bulan ini */
+      const monthExps = state.expenses.filter(e => e.date && e.date.startsWith(ym));
+
+      let displayItems = [];
+      let totalSpent = 0;
+
+      if (isAllFilter) {
+        displayItems = [...monthExps].sort((a, b) => b.date.localeCompare(a.date));
+        totalSpent = displayItems.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      } else {
+        displayItems = monthExps
+          .filter(e => e.petId === expensePetFilter || e.petId === 'ALL')
+          .sort((a, b) => b.date.localeCompare(a.date));
+        totalSpent = displayItems.reduce((sum, e) => {
+          const amt = Number(e.amount || 0);
+          return sum + (e.petId === 'ALL' ? amt / petCount : amt);
+        }, 0);
+      }
+
+      const budget = Math.max(1, Number(state.monthlyBudget) || 850000);
+      const pct = Math.min(100, Math.round((totalSpent / budget) * 100));
+
+      /* Rincian per Kategori */
+      const catRows = EXPENSE_CATEGORIES.map(cat => {
+        const catSum = displayItems
+          .filter(e => e.category === cat.id)
+          .reduce((s, e) => {
+            const amt = Number(e.amount || 0);
+            return s + (!isAllFilter && e.petId === 'ALL' ? amt / petCount : amt);
+          }, 0);
+        if (catSum <= 0) return '';
+        return `
+          <div class="flex items-center justify-between text-[12px] py-1.5">
+            <div class="flex items-center gap-2">
+              <span>${cat.icon}</span>
+              <span class="font-bold text-[#1F2926]">${escHtml(cat.name)}</span>
+            </div>
+            <span class="font-extrabold text-[#1F2926]">${formatRupiah(catSum)}</span>
+          </div>
+        `;
+      }).join('');
+
+      /* Filter Pill: "Semua" + masing-masing anabul */
+      const filterPills = `
+        <div class="pill-scroll mb-3">
+          <button onclick="setExpensePetFilter('ALL_TX')" class="px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${isAllFilter ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+            Semua
+          </button>
+          ${state.pets.map(p => `
+            <button onclick="setExpensePetFilter('${p.id}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${expensePetFilter === p.id ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+              <span>${escHtml(p.emoji || '🐾')}</span>
+              <span>${escHtml(p.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      return `
+        ${filterPills}
+
+        <!-- Kartu Ringkasan Anggaran -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-start justify-between mb-1">
+            <div>
+              <div class="text-[11px] font-bold text-[#667570]">
+                ${isAllFilter ? 'TOTAL BIAYA BULAN INI' : `PORSI BIAYA ${escHtml((selectedPet?.name || '').toUpperCase())} BULAN INI`}
+              </div>
+              <div class="text-[24px] font-extrabold text-[#1F2926] mt-0.5">${formatRupiah(totalSpent)}</div>
+            </div>
+            <button onclick="openEditBudgetModal()" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[11px] font-bold text-[#4A7C6F]">
+              🎯 Target: ${formatRupiah(budget)}
+            </button>
+          </div>
+
+          <div class="w-full h-2.5 bg-[#E8EFEA] rounded-full overflow-hidden my-2.5">
+            <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${pct > 90 ? '#B93838' : '#4A7C6F'}"></div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-[#667570]">
+            <span>Terpakai ${pct}% dari anggaran</span>
+            <button onclick="openExpenseModal()" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white font-bold text-[11.5px]">+ Catat Biaya</button>
+          </div>
+
+          ${!isAllFilter && petCount > 1 ? `
+            <div class="mt-2.5 pt-2 border-t border-gray-100 text-[11px] text-[#667570]">
+              ℹ️ Belanja bersama (<i>Semua Anabul</i>) otomatis dibagi rata ÷${petCount} untuk masing-masing anabul.
+            </div>
+          ` : ''}
+        </div>
+
+        ${catRows ? `
+          <div class="ios-card p-4 mb-3">
+            <h3 class="text-[13px] font-extrabold text-[#1F2926] mb-1.5">Rincian per Kategori</h3>
+            ${catRows}
+          </div>
+        ` : ''}
+
+        <!-- Daftar Transaksi -->
+        <div class="ios-card p-4 mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">Catatan Pengeluaran (${displayItems.length})</h3>
+          </div>
+          ${displayItems.length ? displayItems.map(e => {
             const cat = EXPENSE_CATEGORIES.find(c => c.id === e.category) || EXPENSE_CATEGORIES[0];
             const isShared = e.petId === 'ALL';
-            const petObj = isShared ? null : state.pets.find(p => p.id === e.petId);
-            const targetBadge = isShared
-              ? '🐾 Semua Anabul (Bersama)'
-              : `${petObj ? (petObj.emoji || '🐾') + ' ' + petObj.name : 'Umum'}`;
-            const rawAmt = Number(e.amount || 0);
-            const displayAmt = (!isAllMode && isShared) ? (rawAmt / petCount) : rawAmt;
+            const petObj = !isShared ? state.pets.find(p => p.id === e.petId) : null;
+            const shareAmt = (!isAllFilter && isShared) ? Number(e.amount || 0) / petCount : Number(e.amount || 0);
+            const targetTag = isShared
+              ? (!isAllFilter && petCount > 1
+                ? `Belanja Bersama • Porsi ${escHtml(selectedPet?.name || '')} (÷${petCount})`
+                : '🐾 Semua Anabul (Bersama)')
+              : `${escHtml(petObj?.emoji || '🐾')} ${escHtml(petObj?.name || 'Anabul')}`;
 
             return `
-              <div class="py-3 border-b border-gray-100 last:border-b-0 flex items-start justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2 py-2.5 border-b border-gray-100 last:border-none">
                 <div class="flex items-start gap-2.5 min-w-0">
-                  <div class="w-9 h-9 rounded-xl bg-[#F6F8F6] flex items-center justify-center text-base shrink-0 mt-0.5">
-                    ${cat.icon}
-                  </div>
+                  <div class="w-9 h-9 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] flex items-center justify-center text-base shrink-0 mt-0.5">${cat.icon}</div>
                   <div class="min-w-0">
                     <div class="text-[12.5px] font-extrabold text-[#1F2926] truncate">${escHtml(e.title)}</div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isShared ? 'bg-[#E6F0ED] text-[#376156]' : 'bg-[#FAF8F5] border border-[#EAE4DB] text-[#667570]'}">
-                        ${escHtml(targetBadge)}
-                      </span>
-                      <span class="text-[10.5px] text-[#667570]">${formatDateIndo(e.date)} • ${escHtml(e.by || 'Saya')}</span>
-                    </div>
-                    ${(!isAllMode && isShared) ? `
-                      <div class="text-[10.5px] font-semibold text-[#4A7C6F] mt-1">
-                        Belanja Bersama • Porsi ${escHtml(selectedPet.name)} (÷${petCount}) dari ${formatRupiah(rawAmt)}
-                      </div>
-                    ` : ''}
+                    <div class="text-[10.5px] font-bold text-[#4A7C6F] mt-0.5">${targetTag}</div>
+                    <div class="text-[10.5px] text-[#667570] mt-0.5">${formatDateIndo(e.date)} • Oleh ${escHtml(e.by || 'Saya')}</div>
                   </div>
                 </div>
                 <div class="text-right shrink-0">
-                  <div class="text-[13px] font-extrabold text-[#1F2926]">${formatRupiah(displayAmt)}</div>
-                  <button onclick="deleteExpense('${e.id}')" class="text-[10.5px] text-gray-400 hover:text-red-600 mt-1">Hapus</button>
+                  <div class="text-[12.5px] font-extrabold text-[#1F2926]">${formatRupiah(shareAmt)}</div>
+                  ${(!isAllFilter && isShared && petCount > 1) ? `<div class="text-[10px] text-[#667570]">Total ${formatRupiah(e.amount)}</div>` : ''}
+                  <button onclick="deleteRecord('expenses', '${e.id}')" class="text-[10.5px] font-bold text-[#B93838] mt-0.5">Hapus</button>
                 </div>
               </div>
             `;
-          }).join('')}
+          }).join('') : `
+            <div class="text-[12px] text-[#667570] py-3 text-center">Belum ada catatan pengeluaran bulan ini.</div>
+          `}
+        </div>
+
+        <!-- Export & Laporan WA -->
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="copyWhatsAppSummary()" class="py-3 rounded-2xl bg-[#E6F0ED] text-[#376156] font-bold text-[12px]">
+            💬 Salin Laporan WA
+          </button>
+          <button onclick="exportCSV()" class="py-3 rounded-2xl bg-white border border-[#DCE2DF] text-[#1F2926] font-bold text-[12px]">
+            📊 Export Excel / CSV
+          </button>
         </div>
       `;
     }
@@ -1686,55 +1612,49 @@
        ========================================================================= */
     function renderKeluarga() {
       const proActive = isPro();
+      const activeCg = getActiveCaregiver();
 
       return `
-        <!-- Status Lisensi Freemium -->
-        <div class="ios-card p-4 mb-3">
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-2">
-              <span class="text-base">${proActive ? '👑' : '✨'}</span>
-              <h3 class="text-[14px] font-extrabold text-[#1F2926]">${proActive ? 'AnabulKu PRO Aktif' : 'Paket Gratis (1 Anabul)'}</h3>
+        <!-- Status Lisensi AnabulKu -->
+        <div class="ios-card p-4 mb-3 ${proActive ? 'bg-gradient-to-r from-[#FFFDF7] to-[#FFF6DC] border-[#F3D37A]' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-extrabold ${proActive ? 'text-[#8F5B00]' : 'text-[#667570]'}">STATUS PAKET APLIKASI</div>
+              <div class="text-[16px] font-extrabold text-[#1F2926] mt-0.5">
+                ${proActive ? '👑 AnabulKu PRO Aktif' : 'Paket Gratis (1 Anabul)'}
+              </div>
+              <div class="text-[11px] text-[#667570] mt-0.5">
+                ${proActive ? `Terdaftar: ${escHtml(state.licenseEmail || 'Lisensi Seumur Hidup')}` : 'Upgrade sekali bayar untuk membuka fitur tanpa batas'}
+              </div>
             </div>
-            ${proActive ? `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00]">LISENSI TERVERIFIKASI</span>` : ''}
+            ${!proActive ? `
+              <button onclick="openUpgradeProModal()" class="px-3.5 py-2 rounded-xl bg-[#4A7C6F] text-white font-extrabold text-[12px] shrink-0">
+                👑 Buka Pro
+              </button>
+            ` : ''}
           </div>
-          <p class="text-[11.5px] text-[#667570] mb-3 leading-relaxed">
-            ${proActive
-              ? `Terdaftar atas: <b class="text-[#1F2926]">${escHtml(state.licenseEmail || 'Pengguna Pro')}</b>. Anda dapat menambah anabul tanpa batas, menyaring gejala spesifik di kalender, dan memakai Family Sharing penuh.`
-              : 'Mode gratis mendukung 1 anabul penuh. Upgrade sekali bayar untuk anabul tanpa batas, filter gejala kalender, dan Family Sharing.'}
-          </p>
-          ${!proActive ? `
-            <button onclick="openUpgradeProModal()" class="w-full py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
-              👑 Buka Akses Pro / Masukkan Kode
-            </button>
-          ` : `
-            <button onclick="openBundleGuideModal()" class="w-full py-2.5 px-3 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[12px]">
-              📲 Panduan Pasang & Backup Data
-            </button>
-          `}
         </div>
 
-        <!-- Profil Anabul -->
+        <!-- Daftar Profil Anabul -->
         <div class="ios-card p-4 mb-3">
           <div class="flex items-center justify-between mb-2.5">
             <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">🐾 Profil Anabul (${state.pets.length})</h3>
-            <button onclick="openPetFormModal()" class="px-3 py-1 rounded-full bg-[#4A7C6F] text-white text-[11px] font-bold">
-              + Tambah
+            <button onclick="openPetFormModal()" class="px-3 py-1.5 rounded-xl bg-[#E6F0ED] text-[#376156] text-[11.5px] font-bold">
+              + Tambah ${!proActive && state.pets.length >= 1 ? '👑' : ''}
             </button>
           </div>
           ${state.pets.map(p => `
-            <div class="py-2.5 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between py-2.5 border-b border-gray-100 last:border-none">
               <div class="flex items-center gap-2.5 min-w-0">
-                ${p.photo
-                  ? `<img src="${p.photo}" alt="${escHtml(p.name)}" class="w-10 h-10 rounded-xl object-cover border border-[#EAE4DB] shrink-0" />`
-                  : `<div class="w-10 h-10 rounded-xl bg-[#E8F1EE] flex items-center justify-center text-xl shrink-0">${escHtml(p.emoji || '🐾')}</div>`}
+                <span class="text-2xl">${escHtml(p.emoji || '🐾')}</span>
                 <div class="min-w-0">
                   <div class="text-[13px] font-extrabold text-[#1F2926] truncate">${escHtml(p.name)}</div>
-                  <div class="text-[11px] text-[#667570] truncate">${escHtml(p.species)} • ${calculateAge(p.dob)}</div>
+                  <div class="text-[11px] text-[#667570]">${escHtml(p.species)} • ${calculateAge(p.dob)}</div>
                 </div>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="openPetFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926]">Edit</button>
-                ${state.pets.length > 1 ? `<button onclick="deletePet('${p.id}')" class="px-2 py-1 rounded-lg bg-red-50 text-[11px] font-bold text-red-600">Hapus</button>` : ''}
+                ${state.pets.length > 1 ? `<button onclick="deletePetProfile('${p.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-[#B93838]">Hapus</button>` : ''}
               </div>
             </div>
           `).join('')}
@@ -1743,28 +1663,27 @@
         <!-- Keluarga & Pengasuh -->
         <div class="ios-card p-4 mb-3">
           <div class="flex items-center justify-between mb-2.5">
-            <div>
-              <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Keluarga & Pengasuh</h3>
-              <p class="text-[11px] text-[#667570]">Tandai siapa yang memberi obat atau mencatat biaya</p>
-            </div>
-            <button onclick="openAddCaregiverModal()" class="px-3 py-1 rounded-full bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] text-[11px] font-bold">
-              + Anggota
+            <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Keluarga & Pengasuh</h3>
+            <button onclick="openAddCaregiverModal()" class="px-3 py-1.5 rounded-xl bg-[#E6F0ED] text-[#376156] text-[11.5px] font-bold">
+              + Anggota ${!proActive && state.caregivers.length >= 2 ? '👑' : ''}
             </button>
           </div>
           ${state.caregivers.map(cg => {
-            const isCurr = cg.id === state.activeCaregiverId;
+            const isCurr = activeCg && activeCg.id === cg.id;
             return `
-              <div class="py-2 border-b border-gray-100 last:border-b-0 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="text-lg">${escHtml(cg.emoji || '🧑')}</span>
+              <div class="flex items-center justify-between py-2.5 border-b border-gray-100 last:border-none">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xl">${escHtml(cg.emoji || '🧑')}</span>
                   <div>
-                    <div class="text-[12.5px] font-bold text-[#1F2926]">${escHtml(cg.name)} ${isCurr ? '<span class="text-[10px] text-[#4A7C6F]">(Aktif)</span>' : ''}</div>
-                    <div class="text-[10.5px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
+                    <div class="text-[13px] font-extrabold text-[#1F2926]">${escHtml(cg.name)}</div>
+                    <div class="text-[11px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1">
-                  ${!isCurr ? `<button onclick="setActiveCaregiver('${cg.id}')" class="px-2.5 py-1 rounded-lg bg-[#E6F0ED] text-[#376156] text-[11px] font-bold">Pilih</button>` : ''}
-                  ${state.caregivers.length > 1 ? `<button onclick="deleteCaregiver('${cg.id}')" class="px-2 py-1 rounded-lg text-[11px] text-gray-400 hover:text-red-600">Hapus</button>` : ''}
+                <div class="flex items-center gap-1.5">
+                  <button onclick="switchActiveCaregiver('${cg.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurr ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926]'}">
+                    ${isCurr ? '✓ Aktif' : 'Pilih'}
+                  </button>
+                  ${state.caregivers.length > 1 ? `<button onclick="removeCaregiver('${cg.id}')" class="text-[11px] font-bold text-[#B93838] px-1.5">Hapus</button>` : ''}
                 </div>
               </div>
             `;
@@ -1774,18 +1693,16 @@
         <!-- Backup & Sync Keluarga -->
         <div class="ios-card p-4">
           <h3 class="text-[13.5px] font-extrabold text-[#1F2926] mb-1">☁️ Backup & Sync Keluarga</h3>
-          <p class="text-[11.5px] text-[#667570] mb-3 leading-relaxed">
-            Simpan salinan data ke iCloud/Google Drive atau gabungkan catatan dari HP pasangan tanpa duplikat.
-          </p>
-          <div class="grid grid-cols-2 gap-2 mb-2">
+          <p class="text-[11.5px] text-[#667570] mb-3 leading-relaxed">Simpan cadangan data lokal ke iCloud/Drive atau kirim file JSON ke pasangan untuk menggabungkan catatan.</p>
+          <div class="grid grid-cols-2 gap-2 mb-2.5">
             <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px]">
               📤 Kirim / Backup JSON
             </button>
-            <button onclick="openImportSyncModal()" class="py-2.5 px-3 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#1F2926] font-bold text-[12px]">
+            <button onclick="openImportSyncModal()" class="py-2.5 px-3 rounded-xl bg-[#E6F0ED] text-[#376156] font-bold text-[12px]">
               📥 Gabung / Pulihkan
             </button>
           </div>
-          <button onclick="confirmResetDemo()" class="w-full py-2 rounded-xl text-[11.5px] font-bold text-gray-400 hover:text-red-600">
+          <button onclick="confirmResetDemo()" class="w-full py-2.5 rounded-xl bg-[#FDECEC] text-[#B93838] font-bold text-[11.5px]">
             ↺ Reset ke Data Demo Awal
           </button>
         </div>
@@ -1793,17 +1710,124 @@
     }
 
     /* =========================================================================
-       9. MODAL FORMULIR (ANABUL, BERAT, VAKSIN, KELUHAN, BIAYA, PENGASUH)
+       9. MODAL FORMULIR INPUT & AKSI DATA
        ========================================================================= */
-    function openPetFormModal(petId = '') {
-      const isEdit = Boolean(petId);
+    function switchActiveCaregiver(cgId) {
+      state.activeCaregiverId = cgId;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      const cg = getActiveCaregiver();
+      showToast(`Pencatat aktif: ${cg.name}`);
+    }
+
+    function openCaregiverQuickSwitch() {
+      const activeCg = getActiveCaregiver();
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🧑 Pilih Pencatat Aktif</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-2 mb-3">
+          ${state.caregivers.map(cg => `
+            <button onclick="switchActiveCaregiver('${cg.id}')" class="w-full p-3 rounded-2xl flex items-center justify-between ${activeCg.id === cg.id ? 'bg-[#E6F0ED] border border-[#4A7C6F]' : 'bg-[#F6F8F6]'}">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">${escHtml(cg.emoji || '🧑')}</span>
+                <div class="text-left">
+                  <div class="text-[13px] font-extrabold text-[#1F2926]">${escHtml(cg.name)}</div>
+                  <div class="text-[11px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
+                </div>
+              </div>
+              ${activeCg.id === cg.id ? '<span class="text-xs font-extrabold text-[#4A7C6F]">✓ Aktif</span>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        <button onclick="openAddCaregiverModal()" class="w-full py-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] font-bold text-[12px]">
+          + Tambah Anggota Keluarga / Pet Sitter
+        </button>
+      `);
+    }
+
+    function openAddCaregiverModal() {
+      if (!isPro() && state.caregivers.length >= 2) {
+        openUpgradeProModal('Family Sharing Tanpa Batas');
+        return;
+      }
+      openModal(`
+        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">➕ Tambah Anggota / Pengasuh</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-[12.5px]">
+          <div>
+            <label class="block font-bold text-[#667570] mb-1">Nama Anggota</label>
+            <input id="cgNameInp" type="text" placeholder="Contoh: Ibu, Kakak, atau Pet Sitter" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Peran</label>
+              <select id="cgRoleInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                <option value="Pasangan / Keluarga">Pasangan / Keluarga</option>
+                <option value="Pet Sitter">Pet Sitter</option>
+                <option value="Groomer / Klinik">Groomer / Klinik</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Ikon</label>
+              <select id="cgEmojiInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                <option value="👩">👩 Wanita</option>
+                <option value="👨">👨 Pria</option>
+                <option value="👧">👧 Kakak/Adik</option>
+                <option value="🩺">🩺 Pet Sitter</option>
+              </select>
+            </div>
+          </div>
+          <button onclick="saveNewCaregiver()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Anggota</button>
+        </div>
+      `);
+    }
+
+    function saveNewCaregiver() {
+      const name = (document.getElementById('cgNameInp')?.value || '').trim();
+      const role = document.getElementById('cgRoleInp')?.value || 'Keluarga';
+      const emoji = document.getElementById('cgEmojiInp')?.value || '🧑';
+      if (!name) {
+        showToast('Masukkan nama anggota terlebih dahulu.');
+        return;
+      }
+      const newCg = { id: 'cg-' + Date.now(), name, role, emoji };
+      state.caregivers.push(newCg);
+      state.activeCaregiverId = newCg.id;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`${name} ditambahkan!`);
+    }
+
+    function removeCaregiver(cgId) {
+      if (state.caregivers.length <= 1) return;
+      state.caregivers = state.caregivers.filter(c => c.id !== cgId);
+      if (state.activeCaregiverId === cgId) {
+        state.activeCaregiverId = state.caregivers[0].id;
+      }
+      saveState();
+      renderCurrentTab();
+      showToast('Anggota dihapus.');
+    }
+
+    /* Profil Anabul (Tambah / Edit + Upload & Kompresi Foto) */
+    let _tempPetPhotoData = '';
+    function openPetFormModal(editPetId = '') {
+      const isEdit = Boolean(editPetId);
       if (!isEdit && !isPro() && state.pets.length >= 1) {
-        openUpgradeProModal('Tambah Profil Anabul Kedua & Seterusnya');
+        openUpgradeProModal('Kelola Lebih dari 1 Profil Anabul');
         return;
       }
 
       const pet = isEdit
-        ? state.pets.find(p => p.id === petId)
+        ? state.pets.find(p => p.id === editPetId)
         : {
             name: '',
             species: 'Kucing',
@@ -1819,9 +1843,7 @@
             photo: ''
           };
 
-      if (!pet) return;
-
-      window._tempPetPhotoData = pet.photo || '';
+      _tempPetPhotoData = pet.photo || '';
 
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -1829,195 +1851,190 @@
           <h3 class="text-[16px] font-extrabold text-[#1F2926]">${isEdit ? '✎ Edit Profil Anabul' : '🐾 Tambah Profil Anabul'}</h3>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
-        <div class="space-y-2.5 text-[12.5px]">
-          <!-- Foto Profil Anabul -->
+
+        <div class="space-y-3 text-[12.5px]">
+          <!-- Foto / Avatar -->
           <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB]">
-            <div id="petPhotoPreviewBox" class="w-14 h-14 rounded-2xl bg-[#E8F1EE] flex items-center justify-center text-2xl overflow-hidden shrink-0 border border-[#D4E4DF]">
-              ${pet.photo ? `<img src="${pet.photo}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐾')}
+            <div id="petPhotoPreviewBox" class="w-14 h-14 rounded-2xl bg-[#E6F0ED] flex items-center justify-center text-2xl overflow-hidden shrink-0">
+              ${_tempPetPhotoData ? `<img src="${escHtml(_tempPetPhotoData)}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐱')}
             </div>
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-[#1F2926] text-[12px] mb-1">Foto Profil Anabul</div>
-              <div class="flex items-center gap-1.5">
-                <label class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE2DF] text-[#4A7C6F] font-bold text-[11px] cursor-pointer">
-                  📷 Pilih Foto
-                  <input type="file" accept="image/*" onchange="handlePetPhotoUpload(this)" class="hidden" />
-                </label>
-                <button id="removePetPhotoBtn" type="button" onclick="removePetPhoto()" class="${pet.photo ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-[11px]">
-                  Hapus
-                </button>
-              </div>
+              <label class="inline-block px-3 py-1.5 rounded-xl bg-white border border-[#DCE2DF] font-bold text-[11.5px] cursor-pointer">
+                📷 Pilih Foto Anabul
+                <input type="file" accept="image/*" onchange="handlePetPhotoUpload(event)" class="hidden" />
+              </label>
+              <button id="clearPetPhotoBtn" type="button" onclick="clearPetPhotoPreview()" class="${_tempPetPhotoData ? '' : 'hidden'} ml-1.5 text-[11px] font-bold text-[#B93838]">Hapus Foto</button>
+              <div class="text-[10.5px] text-[#667570] mt-1">Otomatis dikompres agar hemat memori HP.</div>
             </div>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2">
               <label class="block font-bold text-[#667570] mb-1">Nama Anabul *</label>
-              <input id="petNameInp" type="text" value="${escHtml(pet.name)}" placeholder="Contoh: Mochi" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+              <input id="petNameInp" type="text" value="${escHtml(pet.name)}" placeholder="Contoh: Mochi, Milo" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
             </div>
             <div>
               <label class="block font-bold text-[#667570] mb-1">Ikon</label>
-              <select id="petEmojiSel" class="w-full px-2 py-2 rounded-xl border border-[#DCE2DF] bg-white text-center text-base">
-                ${['🐱', '🐶', '🐰', '🐹', '🦜', '🐢', '🐾'].map(em => `<option value="${em}" ${pet.emoji === em ? 'selected' : ''}>${em}</option>`).join('')}
+              <select id="petEmojiInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                ${['🐱', '🐈', '🐈‍⬛', '🐶', '🐕', '🐩', '🐰', '🐹', '🦜'].map(em => `<option value="${em}" ${pet.emoji === em ? 'selected' : ''}>${em}</option>`).join('')}
               </select>
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Jenis</label>
-              <select id="petSpeciesSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <label class="block font-bold text-[#667570] mb-1">Jenis Hewan</label>
+              <select id="petSpeciesInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
                 ${['Kucing', 'Anjing', 'Kelinci', 'Hamster', 'Burung', 'Lainnya'].map(sp => `<option value="${sp}" ${pet.species === sp ? 'selected' : ''}>${sp}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block font-bold text-[#667570] mb-1">Ras / Breed</label>
-              <input id="petBreedInp" type="text" value="${escHtml(pet.breed)}" placeholder="Domestik / Persia" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <input id="petBreedInp" type="text" value="${escHtml(pet.breed)}" placeholder="Domestik / Persia / Poodle" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Kelamin</label>
-              <select id="petGenderSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <label class="block font-bold text-[#667570] mb-1">Jenis Kelamin</label>
+              <select id="petGenderInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
                 <option value="Jantan" ${pet.gender === 'Jantan' ? 'selected' : ''}>Jantan</option>
                 <option value="Betina" ${pet.gender === 'Betina' ? 'selected' : ''}>Betina</option>
               </select>
             </div>
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Tanggal Lahir</label>
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Lahir / Adopsi</label>
               <input id="petDobInp" type="date" value="${escHtml(pet.dob)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
           </div>
 
           <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#F6F8F6] cursor-pointer">
-            <input id="petNeuteredChk" type="checkbox" ${pet.neutered ? 'checked' : ''} class="accent-[#4A7C6F]" />
+            <input id="petNeuteredInp" type="checkbox" ${pet.neutered ? 'checked' : ''} class="accent-[#4A7C6F]" />
             <span class="font-bold text-[#1F2926]">Sudah Steril / Kebiri</span>
           </label>
 
-          <div>
-            <label class="block font-bold text-[#667570] mb-1">Alergi / Pantangan Khusus</label>
-            <input id="petAllergyInp" type="text" value="${escHtml(pet.allergies)}" placeholder="Contoh: Ayam mentah, seafood" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">Alergi / Pantangan</label>
+              <input id="petAllergyInp" type="text" value="${escHtml(pet.allergies)}" placeholder="Tidak ada" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#667570] mb-1">No. Microchip (Opsional)</label>
+              <input id="petChipInp" type="text" value="${escHtml(pet.microchip)}" placeholder="900..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Klinik / Dokter Vet</label>
-              <input id="petVetNameInp" type="text" value="${escHtml(pet.vetName)}" placeholder="Klinik Hewan..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">Klinik Vet Langganan</label>
+              <input id="petVetNameInp" type="text" value="${escHtml(pet.vetName)}" placeholder="Nama Klinik" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
             <div>
-              <label class="block font-bold text-[#667570] mb-1">No. WA Vet (628...)</label>
-              <input id="petVetPhoneInp" type="tel" value="${escHtml(pet.vetPhone)}" placeholder="628123456789" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">WA Klinik (628...)</label>
+              <input id="petVetPhoneInp" type="tel" value="${escHtml(pet.vetPhone)}" placeholder="62812..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-[#667570] mb-1">No. Microchip / ID Kalung (Opsional)</label>
-            <input id="petChipInp" type="text" value="${escHtml(pet.microchip)}" placeholder="900118..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
-          </div>
-
-          <button onclick="savePetForm('${petId}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px] mt-1">
-            Simpan Profil Anabul
+          <button onclick="savePetProfile('${editPetId}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+            ${isEdit ? 'Simpan Perubahan' : 'Simpan Profil Anabul'}
           </button>
         </div>
       `);
     }
 
-    function handlePetPhotoUpload(inputEl) {
+    function handlePetPhotoUpload(event) {
+      const inputEl = event.target;
       const file = inputEl?.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function (ev) {
+      reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
-          const maxDim = 320;
-          let w = img.width;
-          let h = img.height;
-          if (w > h && w > maxDim) {
-            h = Math.round((h * maxDim) / w);
-            w = maxDim;
-          } else if (h >= w && h > maxDim) {
-            w = Math.round((w * maxDim) / h);
-            h = maxDim;
-          }
           const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
+          const size = 240;
+          canvas.width = size;
+          canvas.height = size;
           const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          const compressed = canvas.toDataURL('image/jpeg', 0.78);
-          window._tempPetPhotoData = compressed;
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          _tempPetPhotoData = canvas.toDataURL('image/jpeg', 0.75);
           const box = document.getElementById('petPhotoPreviewBox');
-          if (box) box.innerHTML = `<img src="${compressed}" class="w-full h-full object-cover" />`;
-          const rmBtn = document.getElementById('removePetPhotoBtn');
-          if (rmBtn) rmBtn.classList.remove('hidden');
+          if (box) box.innerHTML = `<img src="${_tempPetPhotoData}" class="w-full h-full object-cover" />`;
+          const clearBtn = document.getElementById('clearPetPhotoBtn');
+          if (clearBtn) clearBtn.classList.remove('hidden');
+          if (inputEl) inputEl.value = '';
         };
-        img.src = ev.target.result;
+        img.onerror = function () {
+          showToast('Format foto tidak didukung. Gunakan JPG atau PNG.');
+          if (inputEl) inputEl.value = '';
+        };
+        img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    function removePetPhoto() {
-      window._tempPetPhotoData = '';
-      const em = document.getElementById('petEmojiSel')?.value || '🐾';
+    function clearPetPhotoPreview() {
+      _tempPetPhotoData = '';
+      const em = document.getElementById('petEmojiInp')?.value || '🐱';
       const box = document.getElementById('petPhotoPreviewBox');
       if (box) box.textContent = em;
-      const rmBtn = document.getElementById('removePetPhotoBtn');
-      if (rmBtn) rmBtn.classList.add('hidden');
+      const clearBtn = document.getElementById('clearPetPhotoBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
     }
 
-    function savePetForm(petId = '') {
+    function savePetProfile(editPetId) {
       const name = (document.getElementById('petNameInp')?.value || '').trim();
       if (!name) {
         showToast('Nama anabul wajib diisi.');
         return;
       }
-      const payload = {
+      const data = {
         name,
-        photo: window._tempPetPhotoData || '',
-        emoji: document.getElementById('petEmojiSel')?.value || '🐾',
-        species: document.getElementById('petSpeciesSel')?.value || 'Kucing',
+        emoji: document.getElementById('petEmojiInp')?.value || '🐱',
+        species: document.getElementById('petSpeciesInp')?.value || 'Kucing',
         breed: (document.getElementById('petBreedInp')?.value || '').trim(),
-        gender: document.getElementById('petGenderSel')?.value || 'Jantan',
+        gender: document.getElementById('petGenderInp')?.value || 'Jantan',
         dob: document.getElementById('petDobInp')?.value || '',
-        neutered: Boolean(document.getElementById('petNeuteredChk')?.checked),
+        neutered: Boolean(document.getElementById('petNeuteredInp')?.checked),
         allergies: (document.getElementById('petAllergyInp')?.value || '').trim(),
+        microchip: (document.getElementById('petChipInp')?.value || '').trim(),
         vetName: (document.getElementById('petVetNameInp')?.value || '').trim(),
-        vetPhone: (document.getElementById('petVetPhoneInp')?.value || '').replace(/[^0-9]/g, ''),
-        microchip: (document.getElementById('petChipInp')?.value || '').trim()
+        vetPhone: normalizeIndoPhone(document.getElementById('petVetPhoneInp')?.value || ''),
+        photo: _tempPetPhotoData
       };
 
-      if (petId) {
-        const idx = state.pets.findIndex(p => p.id === petId);
-        if (idx >= 0) {
-          state.pets[idx] = { ...state.pets[idx], ...payload };
-        }
+      if (editPetId) {
+        const idx = state.pets.findIndex(p => p.id === editPetId);
+        if (idx >= 0) state.pets[idx] = { ...state.pets[idx], ...data };
       } else {
-        const newId = 'pet-' + Date.now();
-        state.pets.push({ id: newId, ...payload });
-        state.activePetId = newId;
+        const newPet = { id: 'pet-' + Date.now(), ...data };
+        state.pets.push(newPet);
+        state.activePetId = newPet.id;
       }
 
       saveState();
       closeModal();
       renderCurrentTab();
-      showToast(`Profil ${name} berhasil disimpan!`);
+      showToast(editPetId ? 'Profil diperbarui!' : `${name} berhasil ditambahkan!`);
     }
 
-    function deletePet(petId) {
-      if (state.pets.length <= 1) {
-        showToast('Minimal harus ada 1 profil anabul.');
-        return;
-      }
+    function deletePetProfile(petId) {
+      if (state.pets.length <= 1) return;
       const pet = state.pets.find(p => p.id === petId);
       openConfirmModal(
         `Hapus Profil ${pet?.name || 'Anabul'}?`,
-        'Catatan kesehatan khusus anabul ini akan ikut dihapus dari perangkat.',
+        'Profil anabul beserta riwayat kesehatan khususnya akan dihapus dari daftar.',
         'Hapus Profil',
         () => {
           state.pets = state.pets.filter(p => p.id !== petId);
-          if (state.activePetId === petId) {
-            state.activePetId = state.pets[0].id;
-          }
+          state.weights = state.weights.filter(w => w.petId !== petId);
+          state.vaccines = state.vaccines.filter(v => v.petId !== petId);
+          state.symptoms = state.symptoms.filter(s => s.petId !== petId);
+          state.expenses = state.expenses.filter(e => e.petId !== petId);
+          if (state.activePetId === petId) state.activePetId = state.pets[0].id;
+          if (expensePetFilter === petId) expensePetFilter = 'ALL_TX';
           saveState();
           renderCurrentTab();
           showToast('Profil anabul dihapus.');
@@ -2040,331 +2057,322 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
 
-        <div class="oat-card p-4 mb-3 space-y-2 text-[12px]">
+        <div class="oat-card p-4 mb-3 space-y-2.5 text-[12.5px]">
           <div class="flex items-center gap-3 pb-2.5 border-b border-[#EAE4DB]">
-            <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-2xl border border-[#EAE4DB]">${escHtml(pet.emoji || '🐾')}</div>
+            <div class="w-14 h-14 rounded-2xl bg-[#E6F0ED] flex items-center justify-center text-3xl overflow-hidden">
+              ${pet.photo ? `<img src="${escHtml(pet.photo)}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐾')}
+            </div>
             <div>
-              <div class="text-[16px] font-extrabold text-[#1F2926]">${escHtml(pet.name)}</div>
-              <div class="text-[#667570] font-semibold">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')} (${escHtml(pet.gender)})</div>
+              <div class="text-[17px] font-extrabold text-[#1F2926]">${escHtml(pet.name)}</div>
+              <div class="text-[12px] text-[#667570]">${escHtml(pet.species)} • ${escHtml(pet.breed || 'Campuran')}</div>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <div><span class="text-[#667570] block text-[10.5px]">Umur</span><b>${calculateAge(pet.dob)}</b></div>
-            <div><span class="text-[#667570] block text-[10.5px]">Berat Terakhir</span><b>${latestW ? latestW.weight + ' kg' : '-'}</b></div>
-            <div><span class="text-[#667570] block text-[10.5px]">Status Steril</span><b>${pet.neutered ? 'Sudah Steril' : 'Belum Steril'}</b></div>
-            <div><span class="text-[#667570] block text-[10.5px]">Microchip / ID</span><b>${escHtml(pet.microchip || '-')}</b></div>
+
+          <div class="grid grid-cols-2 gap-2 text-[12px]">
+            <div><span class="text-[#667570]">Kelamin:</span> <b>${escHtml(pet.gender)}</b></div>
+            <div><span class="text-[#667570]">Umur:</span> <b>${calculateAge(pet.dob)}</b></div>
+            <div><span class="text-[#667570]">Berat:</span> <b>${latestW ? latestW.weight + ' kg' : '-'}</b></div>
+            <div><span class="text-[#667570]">Steril:</span> <b>${pet.neutered ? 'Sudah Steril' : 'Belum'}</b></div>
+            <div class="col-span-2"><span class="text-[#667570]">Alergi:</span> <b>${escHtml(pet.allergies || 'Tidak ada')}</b></div>
+            <div class="col-span-2"><span class="text-[#667570]">Microchip:</span> <b>${escHtml(pet.microchip || '-')}</b></div>
+            <div class="col-span-2"><span class="text-[#667570]">Klinik Vet:</span> <b>${escHtml(pet.vetName || '-')}</b></div>
           </div>
-          <div class="pt-1">
-            <span class="text-[#667570] block text-[10.5px]">Alergi / Pantangan</span>
-            <b class="text-[#B54B2A]">${escHtml(pet.allergies || 'Tidak ada')}</b>
-          </div>
-          <div class="pt-1">
-            <span class="text-[#667570] block text-[10.5px]">Riwayat Vaksin & Obat</span>
-            ${vaxList.length === 0 ? '<span class="text-[#667570]">Belum ada data</span>' : vaxList.map(v => `
-              <div class="text-[11.5px] mt-0.5">• ${escHtml(v.title)} (${formatDateIndo(v.date)})</div>
-            `).join('')}
+
+          <div class="pt-2 border-t border-[#EAE4DB]">
+            <div class="font-extrabold text-[#1F2926] mb-1">Riwayat Vaksin & Obat:</div>
+            ${vaxList.length ? vaxList.map(v => `
+              <div class="text-[11.5px] text-[#1F2926] py-0.5">
+                • ${escHtml(v.title)} — ${v.done ? `Selesai (${formatDateIndo(v.date)})` : `Jadwal (${formatDateIndo(v.nextDate || v.date)})`}
+              </div>
+            `).join('') : `<div class="text-[11.5px] text-[#667570]">Belum ada catatan.</div>`}
           </div>
         </div>
 
-        <button onclick="shareCardToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
-          💬 Salin / Kirim ke WhatsApp Vet
+        <button onclick="shareHealthCardToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+          💬 Kirim Kartu Medis ke WhatsApp Vet
         </button>
       `);
     }
 
-    function shareCardToVet(petId) {
+    function shareHealthCardToVet(petId) {
       const pet = state.pets.find(p => p.id === petId) || getActivePet();
       if (!pet) return;
       const latestW = state.weights
         .filter(w => w.petId === pet.id)
         .sort((a, b) => b.date.localeCompare(a.date))[0];
-      const recentSym = state.symptoms
-        .filter(s => s.petId === pet.id && !s.resolved)
-        .map(s => `• ${formatDateIndo(s.date)}: ${(s.tags || []).join(', ')} (${s.notes || '-'})`)
-        .join('\n');
+      const vaxLines = state.vaccines
+        .filter(v => v.petId === pet.id)
+        .map(v => `• ${v.title} (${v.done ? 'Selesai ' + formatDateIndo(v.date) : 'Jadwal ' + formatDateIndo(v.nextDate || v.date)})`);
 
-      const summary = [
-        `🐾 *KARTU KESEHATAN ANABULKU*`,
+      const text = [
+        `🐾 *KARTU KESEHATAN DIGITAL — ANABULKU*`,
         `Nama: *${pet.name}* (${pet.species} - ${pet.breed || 'Campuran'})`,
         `Kelamin / Umur: ${pet.gender} / ${calculateAge(pet.dob)}`,
         `Berat Terakhir: ${latestW ? latestW.weight + ' kg' : '-'}`,
         `Status Steril: ${pet.neutered ? 'Sudah Steril' : 'Belum Steril'}`,
         `Alergi: ${pet.allergies || 'Tidak ada'}`,
-        recentSym ? `\n*Keluhan Saat Ini:*\n${recentSym}` : ''
+        pet.microchip ? `No. Microchip: ${pet.microchip}` : '',
+        ``,
+        `*Riwayat Vaksin & Obat:*`,
+        vaxLines.length ? vaxLines.join('\n') : '• Belum ada catatan'
       ].filter(Boolean).join('\n');
 
-      copyTextSafe(summary, 'Kartu kesehatan disalin ke clipboard!');
-      if (pet.vetPhone) {
-        const waUrl = `https://wa.me/${pet.vetPhone}?text=${encodeURIComponent(summary)}`;
-        window.open(waUrl, '_blank', 'noopener');
-      }
+      copyTextSafe(text, 'Kartu kesehatan disalin ke clipboard!');
+      const phone = normalizeIndoPhone(pet.vetPhone || '');
+      const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener');
     }
 
-    /* Berat Badan */
+    /* Input Berat Badan */
     function openWeightModal() {
       const pet = getActivePet();
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">⚖️ Catat Berat ${escHtml(pet.name)}</h3>
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">⚖️ Catat Berat Badan ${escHtml(pet.name)}</h3>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
         <div class="space-y-3 text-[12.5px]">
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block font-bold text-[#667570] mb-1">Berat (kg) *</label>
-              <input id="weightValInp" type="number" step="0.05" placeholder="4.25" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+              <input id="weightValInp" type="number" step="0.05" placeholder="4.25" class="w-full px-3 py-2.5 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
             </div>
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Tanggal</label>
-              <input id="weightDateInp" type="date" value="${getRelativeDate(0)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Timbang</label>
+              <input id="weightDateInp" type="date" value="${getRelativeDate(0)}" class="w-full px-3 py-2.5 rounded-xl border border-[#DCE2DF]" />
             </div>
           </div>
           <div>
             <label class="block font-bold text-[#667570] mb-1">Kondisi Tubuh</label>
-            <select id="weightCondSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+            <select id="weightCondInp" class="w-full px-3 py-2.5 rounded-xl border border-[#DCE2DF] bg-white">
               <option value="Ideal">Ideal</option>
-              <option value="Kurus">Agak Kurus</option>
-              <option value="Gemuk">Agak Gemuk</option>
+              <option value="Kurus">Kurus</option>
+              <option value="Gemuk">Gemuk / Overweight</option>
             </select>
           </div>
-          <button onclick="saveWeight()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Berat Badan</button>
+          <button onclick="saveWeightEntry()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Berat Badan</button>
         </div>
       `);
     }
 
-    function saveWeight() {
-      const val = parseFloat(document.getElementById('weightValInp')?.value || '0');
+    function saveWeightEntry() {
+      const pet = getActivePet();
+      const val = parseFloat(document.getElementById('weightValInp')?.value);
+      const date = document.getElementById('weightDateInp')?.value || getRelativeDate(0);
+      const condition = document.getElementById('weightCondInp')?.value || 'Ideal';
       if (!val || val <= 0) {
         showToast('Masukkan berat badan yang valid.');
         return;
       }
-      const pet = getActivePet();
-      const cg = getActiveCaregiver();
       state.weights.push({
         id: 'w-' + Date.now(),
         petId: pet.id,
-        date: document.getElementById('weightDateInp')?.value || getRelativeDate(0),
-        weight: Number(val.toFixed(2)),
-        condition: document.getElementById('weightCondSel')?.value || 'Ideal',
-        by: cg.name
+        date,
+        weight: val,
+        condition,
+        by: getActiveCaregiver().name
       });
       saveState();
       closeModal();
       renderCurrentTab();
-      showToast('Berat badan tercatat!');
+      showToast(`Berat ${val} kg tersimpan!`);
     }
 
-    function deleteWeight(id) {
-      state.weights = state.weights.filter(w => w.id !== id);
-      saveState();
-      renderCurrentTab();
-      showToast('Catatan berat dihapus.');
-    }
-
-    /* Vaksin & Obat */
-    function openVaccineModal(defaultCat = 'vaksin', presetDate = '') {
+    /* Input Vaksin & Obat */
+    function openVaccineModal(defaultCat = 'vaksin') {
       const pet = getActivePet();
-      const baseDate = presetDate || getRelativeDate(0);
-      const nextDefault = getRelativeDate(defaultCat === 'obat' ? 90 : 365);
-
+      const nextDays = defaultCat === 'obat' ? 90 : 365;
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">💉 Jadwal Vaksin / Obat</h3>
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">💉 Catat Vaksin / Obat (${escHtml(pet.name)})</h3>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
         <div class="space-y-3 text-[12.5px]">
           <div>
             <label class="block font-bold text-[#667570] mb-1">Kategori</label>
-            <select id="vaxCatSel" onchange="onVaccineCatChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+            <select id="vaxCatInp" onchange="onVaxCategoryChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
               <option value="vaksin" ${defaultCat === 'vaksin' ? 'selected' : ''}>💉 Vaksinasi</option>
-              <option value="obat" ${defaultCat === 'obat' ? 'selected' : ''}>💊 Obat Cacing / Tetes Kutu / Vitamin</option>
+              <option value="obat" ${defaultCat === 'obat' ? 'selected' : ''}>💊 Obat Cacing / Tetes Kutu</option>
             </select>
           </div>
           <div>
             <label class="block font-bold text-[#667570] mb-1">Nama Vaksin / Obat *</label>
-            <input id="vaxTitleInp" type="text" placeholder="Contoh: Vaksin Tricat / Obat Cacing Drontal" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            <input id="vaxTitleInp" type="text" placeholder="${defaultCat === 'obat' ? 'Contoh: Obat Cacing Drontal / Revolution' : 'Contoh: Vaksin Tricat F3 / Rabies'}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Tanggal Diberikan</label>
-              <input id="vaxDateInp" type="date" value="${baseDate}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Pemberian</label>
+              <input id="vaxDateInp" type="date" value="${getRelativeDate(0)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Jadwal Berikutnya</label>
-              <input id="vaxNextDateInp" type="date" value="${nextDefault}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">Pengingat Berikutnya</label>
+              <input id="vaxNextDateInp" type="date" value="${getRelativeDate(nextDays)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
           </div>
           <div>
-            <label class="block font-bold text-[#667570] mb-1">Klinik / Tempat Pemberian</label>
-            <input id="vaxClinicInp" type="text" value="${escHtml(pet.vetName || '')}" placeholder="Klinik Hewan / Rumah" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+            <label class="block font-bold text-[#667570] mb-1">Klinik / Lokasi Pemberian</label>
+            <input id="vaxClinicInp" type="text" value="${escHtml(pet.vetName || '')}" placeholder="Klinik Vet / Rumah" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
           </div>
-          <button onclick="saveVaccine()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Jadwal</button>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#F6F8F6] cursor-pointer">
+            <input id="vaxDoneInp" type="checkbox" class="accent-[#4A7C6F]" />
+            <span class="font-bold text-[#1F2926]">Tandai sudah selesai dilaksanakan</span>
+          </label>
+          <button onclick="saveVaccineEntry()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Jadwal</button>
         </div>
       `);
     }
 
-    function onVaccineCatChange() {
-      const cat = document.getElementById('vaxCatSel')?.value;
+    function onVaxCategoryChange() {
+      const cat = document.getElementById('vaxCatInp')?.value || 'vaksin';
       const nextInp = document.getElementById('vaxNextDateInp');
       if (nextInp) {
         nextInp.value = getRelativeDate(cat === 'obat' ? 90 : 365);
       }
     }
 
-    function saveVaccine() {
+    function saveVaccineEntry() {
+      const pet = getActivePet();
+      const category = document.getElementById('vaxCatInp')?.value || 'vaksin';
       const title = (document.getElementById('vaxTitleInp')?.value || '').trim();
+      const date = document.getElementById('vaxDateInp')?.value || getRelativeDate(0);
+      const nextDate = document.getElementById('vaxNextDateInp')?.value || '';
+      const clinic = (document.getElementById('vaxClinicInp')?.value || '').trim() || 'Rumah';
+      const done = Boolean(document.getElementById('vaxDoneInp')?.checked);
+
       if (!title) {
         showToast('Nama vaksin atau obat wajib diisi.');
         return;
       }
-      const pet = getActivePet();
-      const cg = getActiveCaregiver();
-      const nextDt = document.getElementById('vaxNextDateInp')?.value || '';
+
       state.vaccines.push({
         id: 'v-' + Date.now(),
         petId: pet.id,
-        category: document.getElementById('vaxCatSel')?.value || 'vaksin',
+        category,
         title,
-        date: document.getElementById('vaxDateInp')?.value || getRelativeDate(0),
-        nextDate: nextDt,
-        clinic: (document.getElementById('vaxClinicInp')?.value || '').trim(),
-        done: false,
-        by: cg.name
+        date,
+        nextDate,
+        clinic,
+        done,
+        by: getActiveCaregiver().name
       });
-      if (currentTab === 'kalender' && nextDt) {
-        selectedCalDate = nextDt;
-      }
+      if (nextDate) selectedCalDate = nextDate;
       saveState();
       closeModal();
       renderCurrentTab();
-      showToast('Jadwal berhasil ditambahkan!');
+      showToast('Jadwal berhasil disimpan!');
     }
 
-    function markVaccineDone(id) {
-      const item = state.vaccines.find(v => v.id === id);
-      if (item) {
-        item.done = true;
-        saveState();
-        renderCurrentTab();
-        showToast('Ditandai selesai! ✓');
-      }
-    }
-
-    function deleteVaccine(id) {
-      state.vaccines = state.vaccines.filter(v => v.id !== id);
+    function toggleVaccineDone(vaxId) {
+      const item = state.vaccines.find(v => v.id === vaxId);
+      if (!item) return;
+      item.done = !item.done;
       saveState();
       renderCurrentTab();
-      showToast('Jadwal dihapus.');
+      showToast(item.done ? 'Ditandai selesai!' : 'Dikembalikan ke terjadwal.');
     }
 
-    /* Keluhan / Gejala */
-    function openSymptomModal(presetDate = '') {
+    /* Input Keluhan / Gejala */
+    let _selectedSymptomTags = [];
+    function openSymptomModal(defaultDate = '') {
       const pet = getActivePet();
-      const dt = presetDate || getRelativeDate(0);
+      _selectedSymptomTags = [];
+      const useDate = defaultDate || getRelativeDate(0);
+
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🩺 Catat Gejala ${escHtml(pet.name)}</h3>
+          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🩺 Catat Keluhan ${escHtml(pet.name)}</h3>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
         <div class="space-y-3 text-[12.5px]">
           <div>
-            <label class="block font-bold text-[#667570] mb-1.5">Pilih Gejala yang Terlihat *</label>
-            <div class="flex flex-wrap gap-1.5" id="symTagPicker">
+            <label class="block font-bold text-[#667570] mb-1.5">Pilih Gejala (Bisa lebih dari 1)</label>
+            <div class="flex flex-wrap gap-1.5">
               ${SYMPTOM_TAGS.map(tag => `
-                <button type="button" data-tag="${escHtml(tag)}" onclick="toggleSymptomTagBtn(this)" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] border border-[#DCE2DF] text-[#1F2926]">
+                <button type="button" onclick="toggleSymptomTagChip(this, '${escHtml(tag)}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]">
                   ${escHtml(tag)}
                 </button>
               `).join('')}
             </div>
           </div>
-
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-[#667570] mb-1">Tanggal</label>
-              <input id="symDateInp" type="date" value="${dt}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
+              <label class="block font-bold text-[#667570] mb-1">Tanggal Kejadian</label>
+              <input id="symDateInp" type="date" value="${escHtml(useDate)}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
             </div>
             <div>
               <label class="block font-bold text-[#667570] mb-1">Tingkat Keparahan</label>
-              <select id="symSevSel" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <select id="symSevInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
                 <option value="Ringan">Ringan</option>
                 <option value="Sedang">Sedang</option>
-                <option value="Perlu ke Vet">Perlu ke Vet</option>
+                <option value="Berat">Berat (Perlu Vet)</option>
               </select>
             </div>
           </div>
-
           <div>
-            <label class="block font-bold text-[#667570] mb-1">Catatan Tambahan</label>
-            <textarea id="symNotesInp" rows="2" placeholder="Contoh: Muntah bulu 1x pagi hari, masih mau minum..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]"></textarea>
+            <label class="block font-bold text-[#667570] mb-1">Catatan / Tindakan Awal</label>
+            <textarea id="symNotesInp" rows="2" placeholder="Contoh: Muntah 1x setelah makan, nafsu makan masih oke..." class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]"></textarea>
           </div>
-
-          <button onclick="saveSymptom()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Catatan Gejala</button>
+          <button onclick="saveSymptomEntry()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Catatan Keluhan</button>
         </div>
       `);
     }
 
-    function toggleSymptomTagBtn(btn) {
-      btn.classList.toggle('selected');
-      const active = btn.classList.contains('selected');
-      btn.className = active
-        ? 'selected px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#D97757] border border-[#D97757] text-white'
-        : 'px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] border border-[#DCE2DF] text-[#1F2926]';
+    function toggleSymptomTagChip(btn, tag) {
+      const idx = _selectedSymptomTags.indexOf(tag);
+      if (idx >= 0) {
+        _selectedSymptomTags.splice(idx, 1);
+        btn.className = 'px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]';
+      } else {
+        _selectedSymptomTags.push(tag);
+        btn.className = 'px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#D97757] text-white border border-[#D97757]';
+      }
     }
 
-    function saveSymptom() {
-      const selectedBtns = Array.from(document.querySelectorAll('#symTagPicker button.selected'));
-      const tags = selectedBtns.map(b => b.dataset.tag);
+    function saveSymptomEntry() {
+      const pet = getActivePet();
+      const date = document.getElementById('symDateInp')?.value || getRelativeDate(0);
+      const severity = document.getElementById('symSevInp')?.value || 'Ringan';
       const notes = (document.getElementById('symNotesInp')?.value || '').trim();
-      if (tags.length === 0 && !notes) {
-        showToast('Pilih minimal 1 gejala atau isi catatan.');
+
+      if (_selectedSymptomTags.length === 0 && !notes) {
+        showToast('Pilih minimal 1 gejala atau tulis catatan keluhan.');
         return;
       }
-      const pet = getActivePet();
-      const cg = getActiveCaregiver();
-      const symDate = document.getElementById('symDateInp')?.value || getRelativeDate(0);
+
       state.symptoms.push({
         id: 's-' + Date.now(),
         petId: pet.id,
-        date: symDate,
-        tags: tags.length ? tags : ['Catatan Umum'],
-        severity: document.getElementById('symSevSel')?.value || 'Ringan',
+        date,
+        tags: _selectedSymptomTags.length ? [..._selectedSymptomTags] : ['Keluhan Umum'],
+        severity,
         notes,
         resolved: false,
-        by: cg.name
+        by: getActiveCaregiver().name
       });
-      if (currentTab === 'kalender') {
-        selectedCalDate = symDate;
-      }
+      selectedCalDate = date;
       saveState();
       closeModal();
       renderCurrentTab();
-      showToast('Catatan gejala disimpan!');
+      showToast('Catatan keluhan disimpan!');
     }
 
-    function toggleSymptomResolved(id) {
-      const item = state.symptoms.find(s => s.id === id);
-      if (item) {
-        item.resolved = !item.resolved;
-        saveState();
-        renderCurrentTab();
-        showToast(item.resolved ? 'Ditandai sudah sembuh! 🎉' : 'Status dibuka kembali.');
-      }
-    }
-
-    function deleteSymptom(id) {
-      state.symptoms = state.symptoms.filter(s => s.id !== id);
+    function toggleSymptomResolved(symId) {
+      const sym = state.symptoms.find(s => s.id === symId);
+      if (!sym) return;
+      sym.resolved = !sym.resolved;
       saveState();
       renderCurrentTab();
-      showToast('Catatan keluhan dihapus.');
+      showToast(sym.resolved ? 'Ditandai sudah sembuh!' : 'Dikembalikan ke pantauan.');
     }
 
-    /* Pengeluaran & Anggaran */
+    /* Input Pengeluaran / Biaya (+ Opsi Belanja Bersama Semua Anabul) */
+    let _selectedExpensePetId = 'ALL';
     function openExpenseModal() {
       const activePet = getActivePet();
-      const defaultTarget = state.pets.length > 1 ? 'ALL' : (activePet ? activePet.id : 'ALL');
+      _selectedExpensePetId = state.pets.length > 1 ? 'ALL' : (activePet?.id || 'ALL');
 
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -2374,14 +2382,13 @@
         </div>
         <div class="space-y-3 text-[12.5px]">
           <div>
-            <label class="block font-bold text-[#667570] mb-1.5">Untuk Anabul</label>
-            <input type="hidden" id="expTargetPetVal" value="${escHtml(defaultTarget)}" />
-            <div class="flex flex-wrap gap-1.5" id="expTargetChipGroup">
-              <button type="button" data-target="ALL" onclick="selectExpenseTargetChip('ALL')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold border ${defaultTarget === 'ALL' ? 'bg-[#4A7C6F] text-white border-[#4A7C6F]' : 'bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]'}">
+            <label class="block font-bold text-[#667570] mb-1.5">Untuk Anabul Siapa?</label>
+            <div id="expPetChipGroup" class="flex flex-wrap gap-1.5">
+              <button type="button" data-pet-id="ALL" onclick="selectExpenseTargetPet('ALL')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold ${_selectedExpensePetId === 'ALL' ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]'}">
                 🐾 Semua Anabul (Bersama)
               </button>
               ${state.pets.map(p => `
-                <button type="button" data-target="${p.id}" onclick="selectExpenseTargetChip('${p.id}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold border ${defaultTarget === p.id ? 'bg-[#4A7C6F] text-white border-[#4A7C6F]' : 'bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]'}">
+                <button type="button" data-pet-id="${p.id}" onclick="selectExpenseTargetPet('${p.id}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold ${_selectedExpensePetId === p.id ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]'}">
                   ${escHtml(p.emoji || '🐾')} ${escHtml(p.name)}
                 </button>
               `).join('')}
@@ -2391,8 +2398,8 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block font-bold text-[#667570] mb-1">Kategori</label>
-              <select id="expCatSel" onchange="onExpenseCatChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
-                ${EXPENSE_CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}
+              <select id="expCatInp" onchange="onExpenseCategoryChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+                ${EXPENSE_CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${escHtml(c.name)}</option>`).join('')}
               </select>
             </div>
             <div>
@@ -2403,196 +2410,70 @@
 
           <div>
             <label class="block font-bold text-[#667570] mb-1">Nama Keperluan *</label>
-            <input id="expTitleInp" type="text" placeholder="Contoh: Dry Food 2kg / Pasir Tofu" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
+            <input id="expTitleInp" type="text" placeholder="Contoh: Dry Food 2kg / Pasir Tofu / Vaksin" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
           </div>
 
           <div>
-            <label class="block font-bold text-[#667570] mb-1">Nominal (Rp) *</label>
-            <input id="expAmountInp" type="number" inputmode="numeric" placeholder="150000" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
+            <label class="block font-bold text-[#667570] mb-1">Nominal Total (Rp) *</label>
+            <input id="expAmountInp" type="number" inputmode="numeric" placeholder="150000" class="w-full px-3 py-2.5 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
           </div>
 
-          <button onclick="saveExpense()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Pengeluaran</button>
+          <button onclick="saveExpenseEntry()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Pengeluaran</button>
         </div>
       `);
     }
 
-    function selectExpenseTargetChip(targetVal) {
-      const hidden = document.getElementById('expTargetPetVal');
-      if (hidden) hidden.value = targetVal;
-      document.querySelectorAll('#expTargetChipGroup button').forEach(btn => {
-        const active = btn.dataset.target === targetVal;
-        btn.className = active
-          ? 'px-3 py-1.5 rounded-full text-[11.5px] font-bold border bg-[#4A7C6F] text-white border-[#4A7C6F]'
-          : 'px-3 py-1.5 rounded-full text-[11.5px] font-bold border bg-[#F6F8F6] text-[#1F2926] border-[#DCE2DF]';
+    function selectExpenseTargetPet(petId) {
+      _selectedExpensePetId = petId;
+      document.querySelectorAll('#expPetChipGroup button').forEach(btn => {
+        const active = btn.dataset.petId === petId;
+        btn.className = `px-3 py-1.5 rounded-full text-[11.5px] font-bold ${active ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]'}`;
       });
     }
 
-    function onExpenseCatChange() {
-      const cat = document.getElementById('expCatSel')?.value;
+    function onExpenseCategoryChange() {
+      const cat = document.getElementById('expCatInp')?.value || '';
       if ((cat === 'pakan' || cat === 'pasir') && state.pets.length > 1) {
-        selectExpenseTargetChip('ALL');
+        selectExpenseTargetPet('ALL');
       }
     }
 
-    function saveExpense() {
+    function saveExpenseEntry() {
+      const category = document.getElementById('expCatInp')?.value || 'pakan';
+      const date = document.getElementById('expDateInp')?.value || getRelativeDate(0);
       const title = (document.getElementById('expTitleInp')?.value || '').trim();
-      const amount = parseInt(document.getElementById('expAmountInp')?.value || '0', 10);
-      if (!title || !amount || amount <= 0) {
-        showToast('Isi nama keperluan dan nominal rupiah.');
+      const amount = Number(document.getElementById('expAmountInp')?.value);
+
+      if (!title) {
+        showToast('Nama keperluan wajib diisi.');
         return;
       }
-      const cg = getActiveCaregiver();
+      if (!amount || amount <= 0) {
+        showToast('Masukkan nominal biaya yang valid.');
+        return;
+      }
+
       state.expenses.push({
         id: 'e-' + Date.now(),
-        petId: document.getElementById('expTargetPetVal')?.value || 'ALL',
-        date: document.getElementById('expDateInp')?.value || getRelativeDate(0),
-        category: document.getElementById('expCatSel')?.value || 'pakan',
+        petId: _selectedExpensePetId || 'ALL',
+        date,
+        category,
         title,
         amount,
-        by: cg.name
+        by: getActiveCaregiver().name
       });
       saveState();
       closeModal();
       renderCurrentTab();
-      showToast('Pengeluaran berhasil dicatat!');
+      showToast('Biaya berhasil dicatat!');
     }
 
-    function deleteExpense(id) {
-      state.expenses = state.expenses.filter(e => e.id !== id);
+    function deleteRecord(collectionKey, id) {
+      if (!Array.isArray(state[collectionKey])) return;
+      state[collectionKey] = state[collectionKey].filter(item => item.id !== id);
       saveState();
       renderCurrentTab();
-      showToast('Transaksi dihapus.');
-    }
-
-    function openBudgetModal() {
-      openModal(`
-        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🎯 Target Anggaran Bulanan</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
-        </div>
-        <div class="space-y-3 text-[12.5px]">
-          <div>
-            <label class="block font-bold text-[#667570] mb-1">Anggaran Total Semua Anabul / Bulan (Rp)</label>
-            <input id="budgetValInp" type="number" inputmode="numeric" value="${state.monthlyBudget}" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-extrabold text-[15px]" />
-          </div>
-          <button onclick="saveBudget()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Target Anggaran</button>
-        </div>
-      `);
-    }
-
-    function saveBudget() {
-      const val = parseInt(document.getElementById('budgetValInp')?.value || '0', 10);
-      if (!val || val <= 0) {
-        showToast('Masukkan nominal anggaran yang valid.');
-        return;
-      }
-      state.monthlyBudget = val;
-      saveState();
-      closeModal();
-      renderCurrentTab();
-      showToast('Target anggaran diperbarui!');
-    }
-
-    /* Keluarga & Pengasuh */
-    function openCaregiverQuickSwitch() {
-      openModal(`
-        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">👤 Pilih Pengasuh Aktif</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
-        </div>
-        <div class="space-y-2 mb-3">
-          ${state.caregivers.map(cg => `
-            <button onclick="setActiveCaregiver('${cg.id}')" class="w-full p-3 rounded-2xl border flex items-center justify-between ${cg.id === state.activeCaregiverId ? 'bg-[#E6F0ED] border-[#4A7C6F]' : 'bg-white border-gray-200'}">
-              <div class="flex items-center gap-2.5">
-                <span class="text-xl">${escHtml(cg.emoji || '🧑')}</span>
-                <div class="text-left">
-                  <div class="text-[13px] font-extrabold text-[#1F2926]">${escHtml(cg.name)}</div>
-                  <div class="text-[11px] text-[#667570]">${escHtml(cg.role || 'Keluarga')}</div>
-                </div>
-              </div>
-              ${cg.id === state.activeCaregiverId ? '<span class="text-[#4A7C6F] font-extrabold text-sm">✓</span>' : ''}
-            </button>
-          `).join('')}
-        </div>
-        <button onclick="openAddCaregiverModal()" class="w-full py-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] text-[#4A7C6F] font-bold text-[12px]">
-          + Tambah Anggota Keluarga / Pet Sitter
-        </button>
-      `);
-    }
-
-    function setActiveCaregiver(id) {
-      state.activeCaregiverId = id;
-      saveState();
-      closeModal();
-      renderCurrentTab();
-      const cg = getActiveCaregiver();
-      showToast(`Pengasuh aktif: ${cg.name}`);
-    }
-
-    function openAddCaregiverModal() {
-      if (!isPro() && state.caregivers.length >= 2) {
-        openUpgradeProModal('Family Sharing Tanpa Batas (Pasangan & Pet Sitter)');
-        return;
-      }
-      openModal(`
-        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Tambah Anggota Keluarga</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
-        </div>
-        <div class="space-y-3 text-[12.5px]">
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2">
-              <label class="block font-bold text-[#667570] mb-1">Nama *</label>
-              <input id="cgNameInp" type="text" placeholder="Contoh: Kakak / Pet Sitter" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] font-bold" />
-            </div>
-            <div>
-              <label class="block font-bold text-[#667570] mb-1">Avatar</label>
-              <select id="cgEmojiSel" class="w-full px-2 py-2 rounded-xl border border-[#DCE2DF] bg-white text-center text-base">
-                ${['🧑', '👩', '👨', '👧', '👦', '🧑‍⚕️'].map(em => `<option value="${em}">${em}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="block font-bold text-[#667570] mb-1">Peran</label>
-            <input id="cgRoleInp" type="text" placeholder="Pasangan / Keluarga / Pet Sitter" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF]" />
-          </div>
-          <button onclick="saveNewCaregiver()" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">Simpan Anggota</button>
-        </div>
-      `);
-    }
-
-    function saveNewCaregiver() {
-      const name = (document.getElementById('cgNameInp')?.value || '').trim();
-      if (!name) {
-        showToast('Nama anggota wajib diisi.');
-        return;
-      }
-      const newId = 'cg-' + Date.now();
-      state.caregivers.push({
-        id: newId,
-        name,
-        emoji: document.getElementById('cgEmojiSel')?.value || '🧑',
-        role: (document.getElementById('cgRoleInp')?.value || 'Keluarga').trim()
-      });
-      state.activeCaregiverId = newId;
-      saveState();
-      closeModal();
-      renderCurrentTab();
-      showToast(`${name} ditambahkan!`);
-    }
-
-    function deleteCaregiver(id) {
-      if (state.caregivers.length <= 1) return;
-      state.caregivers = state.caregivers.filter(c => c.id !== id);
-      if (state.activeCaregiverId === id) {
-        state.activeCaregiverId = state.caregivers[0].id;
-      }
-      saveState();
-      renderCurrentTab();
-      showToast('Anggota dihapus.');
+      showToast('Catatan dihapus.');
     }
 
     /* =========================================================================
@@ -2603,26 +2484,26 @@
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00]">👑 ANABULKU PRO</span>
+          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#8F5B00]">👑 ANABULKU PRO • SEKALI BAYAR</span>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
         </div>
 
         <h3 class="text-[18px] font-extrabold text-[#1F2926] mb-1">${escHtml(featureHighlight)}</h3>
-        <p class="text-[12px] text-[#667570] mb-3">Sekali bayar <b class="text-[#1F2926]"></b> (tanpa langganan bulanan), aktif selamanya di perangkat Anda:</p>
+        <p class="text-[12px] text-[#667570] mb-3 leading-relaxed">Paket <b class="text-[#1F2926]">Gratis</b> sudah mencakup 1 profil anabul penuh. Upgrade <b class="text-[#1F2926]">sekali bayar</b> (tanpa langganan bulanan) untuk membuka seluruh fitur lanjutan selamanya:</p>
 
         <div class="oat-card p-3.5 mb-3 space-y-2 text-[12px]">
-          <div class="flex items-center gap-2"><span>✅</span><span><b>Profil Anabul Tanpa Batas</b> (multi-kucing/anjing)</span></div>
-          <div class="flex items-center gap-2"><span>✅</span><span><b>Filter Gejala Spesifik Kalender</b> (Muntah, Mata berair, Diare)</span></div>
-          <div class="flex items-center gap-2"><span>✅</span><span><b>Family Sharing Tanpa Batas</b> (Pasangan & Pet Sitter)</span></div>
-          <div class="flex items-center gap-2"><span>✅</span><span><b>Bundel Sistem Perawatan Lengkap</b> (Checklist IGD Vet & Kalkulator Biaya)</span></div>
+          <div class="flex items-start gap-2"><span>✅</span><span><b>Profil Anabul Tanpa Batas</b> — kelola semua kucing & anjing dalam 1 aplikasi</span></div>
+          <div class="flex items-start gap-2"><span>✅</span><span><b>Filter Gejala Spesifik Kalender</b> — lacak pola muntah, mata berair, diare per tanggal</span></div>
+          <div class="flex items-start gap-2"><span>✅</span><span><b>Family Sharing Tanpa Batas</b> — tambah pasangan, keluarga & pet sitter</span></div>
+          <div class="flex items-start gap-2"><span>✅</span><span><b>Checklist Darurat IGD Vet & Kalkulator Biaya</b> — kirim triase cepat ke WA dokter</span></div>
         </div>
 
         <a href="${escHtml(checkoutUrl)}" target="_blank" rel="noopener" class="block w-full py-3.5 rounded-2xl bg-[#4A7C6F] text-white text-center font-extrabold text-[13.5px] mb-3 shadow-xs">
-          🛒 Dapatkan Kode Pro ↗
+          🛒 Dapatkan Kode Pro Sekarang ↗
         </a>
 
         <div class="pt-3 border-t border-gray-100 space-y-2">
-          <label class="block text-[11.5px] font-bold text-[#1F2926]">Aktivasi Lisensi Pembeli (Email / No. WA + Kode):</label>
+          <label class="block text-[11.5px] font-bold text-[#1F2926]">Sudah punya kode? Aktivasi Lisensi (Email / No. WA + Kode):</label>
           <input id="licenseEmailInp" type="text" value="${escHtml(state.licenseEmail || '')}" placeholder="Email atau No. WA saat pembelian" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] text-[12.5px]" />
           <div class="flex gap-2">
             <input id="licenseCodeInp" type="text" placeholder="ABK-XXXX-XXXX-XXXX" class="flex-1 px-3 py-2 rounded-xl border border-[#DCE2DF] text-[12.5px] font-mono font-bold uppercase" />
@@ -2723,7 +2604,6 @@
         </div>
 
         <div class="space-y-3 text-[12.5px]">
-          <!-- Generator Kode Lisensi Otomatis -->
           <div class="oat-card p-3.5 space-y-2">
             <div class="font-extrabold text-[#1F2926]">🔑 Generator Kode Lisensi Pembeli</div>
             <p class="text-[11px] text-[#667570]">Ketik Email atau No. WA pembeli dari Lynk.id/Mayar untuk membuat kode uniknya:</p>
@@ -2739,7 +2619,6 @@
             </button>
           </div>
 
-          <!-- Pengaturan Link Checkout -->
           <div class="p-3 rounded-2xl bg-[#F6F8F6] space-y-2">
             <label class="block font-bold text-[#1F2926] text-[11.5px]">Link Checkout Lynk.id / Mayar</label>
             <div class="flex gap-2">
@@ -2748,12 +2627,10 @@
             </div>
           </div>
 
-          <!-- Simulasi Tampilan Khusus Penjual -->
           <button onclick="toggleSellerPreviewMode()" class="w-full py-2.5 rounded-xl bg-white border border-[#DCE2DF] text-[#1F2926] font-bold text-[12px]">
             🧪 Mode Uji Tampilan: ${proActive ? 'Saat Ini PRO (Klik ke Gratis)' : 'Saat Ini GRATIS (Klik ke Pro)'}
           </button>
 
-          <!-- Hapus Data Email / WA & Lisensi Uji Coba -->
           ${(state.licenseEmail || state.licenseCode || proActive) ? `
             <button onclick="clearTestLicenseData()" class="w-full py-2.5 rounded-xl bg-[#FDECEC] border border-[#F5C6C6] text-[#B93838] font-bold text-[12px]">
               🗑️ Hapus Lisensi & Email Uji Coba (Kembali ke Gratis)
@@ -2797,7 +2674,7 @@
         ``,
         `*Cara Aktivasi (10 Detik):*`,
         `1. Buka aplikasi *AnabulKu* di Safari iPhone / Chrome Android Anda.`,
-        `2. Ketuk lencana *GRATIS* di bagian atas (atau masuk ke tab *Keluarga* → *Buka Akses Pro*).`,
+        `2. Ketuk lencana *GRATIS* di bagian atas (atau masuk ke tab *Keluarga* → *Buka Pro*).`,
         `3. Masukkan *Email / No. WA* dan *Kode Lisensi PRO* di atas, lalu ketuk *Aktifkan*.`,
         `4. Simpan aplikasi ke layar utama HP (*Share → Add to Home Screen*) agar nyaman dipakai setiap hari.`
       ].join('\n');
@@ -2823,53 +2700,20 @@
     }
 
     function saveSellerSettings() {
-      const url = (document.getElementById('sellerUrlInp')?.value || '').trim();
+      let url = (document.getElementById('sellerUrlInp')?.value || '').trim();
       if (!url) {
         showToast('Masukkan URL checkout yang valid.');
         return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
       }
       state.checkoutUrl = url;
       saveState();
       showToast('Link checkout berhasil disimpan!');
     }
 
-    /* Bundel Sistem Perawatan (3 Modul Value Stacking via Tombol Header) */
-    function openCareBundleModal() {
-      const proActive = isPro();
-      openModal(`
-        <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[16px] font-extrabold text-[#1F2926]">🎁 Bundel Sistem Perawatan</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
-        </div>
-        <div class="space-y-2.5 text-[12.5px]">
-          <button onclick="openBundleGuideModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
-            <div>
-              <div class="font-extrabold text-[#1F2926]">📲 1. Panduan Pasang & Backup Cloud</div>
-              <div class="text-[11px] text-[#667570]">Langkah pasang di iPhone/Android & menjaga data lokal</div>
-            </div>
-            <span class="font-extrabold text-[#4A7C6F]">Buka ›</span>
-          </button>
-
-          <button onclick="openBundleEmergencyModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
-            <div>
-              <div class="font-extrabold text-[#1F2926]">🚨 2. Checklist Tanda Bahaya IGD Vet</div>
-              <div class="text-[11px] text-[#667570]">Evaluasi darurat sebelum ke dokter hewan</div>
-            </div>
-            <span class="font-extrabold text-[#4A7C6F]">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
-          </button>
-
-          <button onclick="openBundleBudgetCalcModal()" class="w-full p-3.5 rounded-2xl oat-card text-left flex items-center justify-between">
-            <div>
-              <div class="font-extrabold text-[#1F2926]">📊 3. Kalkulator Anggaran Tahunan</div>
-              <div class="text-[11px] text-[#667570]">Estimasi biaya pakan, pasir, vaksin & steril</div>
-            </div>
-            <span class="font-extrabold text-[#4A7C6F]">${proActive ? 'Buka ›' : '👑 Pro ›'}</span>
-          </button>
-        </div>
-      `);
-    }
-
+    /* Modul Bundel Sistem Perawatan (3 Alat Bantu di Beranda) */
     function openBundleGuideModal() {
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -2945,7 +2789,7 @@
         return;
       }
 
-      const rawPhone = (document.getElementById('emergencyVetPhoneInp')?.value || '').replace(/[^0-9]/g, '');
+      const rawPhone = normalizeIndoPhone(document.getElementById('emergencyVetPhoneInp')?.value || '');
       if (rawPhone && rawPhone !== pet.vetPhone) {
         pet.vetPhone = rawPhone;
         saveState();
@@ -3015,7 +2859,12 @@
     }
 
     function recalcPetBudget() {
-      const cnt = Math.max(1, Number(document.getElementById('calcPetCnt')?.value) || 1);
+      const inpEl = document.getElementById('calcPetCnt');
+      let cnt = Number(inpEl?.value);
+      if (!cnt || cnt < 1) {
+        cnt = 1;
+        if (inpEl && inpEl.value !== '') inpEl.value = '1';
+      }
       const tier = document.getElementById('calcTier')?.value || 'standar';
       const perPetMonthly = tier === 'hemat' ? 350000 : tier === 'premium' ? 950000 : 600000;
       const monthly = cnt * perPetMonthly;
@@ -3142,7 +2991,7 @@
       const monthExps = state.expenses.filter(e => e.date && e.date.startsWith(ym));
       const spentTotal = monthExps.reduce((s, e) => s + Number(e.amount || 0), 0);
       const sharedSpent = monthExps.filter(e => e.petId === 'ALL').reduce((s, e) => s + Number(e.amount || 0), 0);
-      const nextVax = state.vaccines.filter(v => v.petId === pet.id && !v.done).map(v => `• ${v.title} (${formatDateIndo(v.nextDate)})`).join('\n');
+      const nextVax = state.vaccines.filter(v => v.petId === pet.id && !v.done).map(v => `• ${v.title} (${formatDateIndo(v.nextDate || v.date)})`).join('\n');
       const msg = `🐾 *LAPORAN ANABULKU — ${pet.name.toUpperCase()}*\nUmur: ${calculateAge(pet.dob)}\nJadwal Mendatang:\n${nextVax || '• Semua selesai'}\nTotal Biaya Bulan Ini: ${formatRupiah(spentTotal)}${sharedSpent > 0 ? `\n(Termasuk Semua Anabul (Bersama): ${formatRupiah(sharedSpent)})` : ''}`;
       copyTextSafe(msg, 'Laporan WhatsApp disalin!');
     }
@@ -3153,13 +3002,14 @@
         const targetLabel = e.petId === 'ALL'
           ? 'Semua Anabul (Bersama)'
           : (state.pets.find(p => p.id === e.petId)?.name || 'Umum');
+        const cleanCell = (val) => `"${String(val ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
         rows.push([
-          e.date,
-          `"${targetLabel.replace(/"/g, '""')}"`,
-          e.category,
-          `"${(e.title || '').replace(/"/g, '""')}"`,
-          e.amount,
-          `"${(e.by || 'Saya').replace(/"/g, '""')}"`
+          cleanCell(e.date),
+          cleanCell(targetLabel),
+          cleanCell(e.category),
+          cleanCell(e.title),
+          Number(e.amount || 0),
+          cleanCell(e.by || 'Saya')
         ]);
       });
       const csv = rows.map(r => r.join(',')).join('\n');
@@ -3176,10 +3026,19 @@
     function confirmResetDemo() {
       openConfirmModal(
         'Reset ke Data Demo Awal?',
-        'Seluruh perubahan saat ini akan dikembalikan ke data contoh awal AnabulKu.',
+        'Seluruh catatan contoh akan dikembalikan ke awal. Status lisensi PRO Anda tetap dipertahankan.',
         'Reset Data',
         () => {
-          state = createDefaultState();
+          const preservedLicense = {
+            isPro: state.isPro,
+            licenseEmail: state.licenseEmail,
+            licenseCode: state.licenseCode,
+            sellerPinHash: state.sellerPinHash,
+            checkoutUrl: state.checkoutUrl
+          };
+          state = { ...createDefaultState(), ...preservedLicense };
+          expensePetFilter = 'ALL_TX';
+          calPetFilter = 'current';
           saveState();
           renderCurrentTab();
           showToast('Data dikembalikan ke contoh awal.');
