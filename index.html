@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AnabulKu" />
   <meta name="theme-color" content="#F6F8F6" />
@@ -227,7 +228,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="openCaregiverQuickSwitch()" id="activeCaregiverBtn" class="px-2.5 py-1.5 rounded-full bg-white border border-[#DCE2DF] text-[#1F2926] text-[11.5px] font-bold shadow-2xs">
+          <button onclick="openCaregiverQuickSwitch()" id="activeCaregiverBtn" class="px-2.5 py-1.5 rounded-full bg-white border border-[#DCE2DF] text-[#1F2926] text-[11.5px] font-bold shadow-xs">
             🧑 Saya ▾
           </button>
         </div>
@@ -307,7 +308,7 @@
       return (h >>> 0).toString(16).padStart(8, '0');
     }
 
-    /* Hash otomatis dari PIN rahasia penjual (202401) */
+    /* Hash otomatis dari PIN rahasia penjual */
     const DEFAULT_SELLER_PIN_HASH = hashSellerPin(String.fromCharCode(50, 48, 50, 52, 48, 49));
 
     function sha256Hex(str) {
@@ -381,6 +382,18 @@
       let digits = String(raw || '').replace(/[^0-9]/g, '');
       if (digits.startsWith('0')) digits = '62' + digits.slice(1);
       return digits;
+    }
+
+    function isValidDateStr(dateStr) {
+      return typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+    }
+
+    function sanitizeDataUrl(url) {
+      if (typeof url !== 'string') return '';
+      if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(url)) {
+        return url;
+      }
+      return '';
     }
 
     function generateLicenseForIdentity(rawIdentity) {
@@ -515,24 +528,71 @@
       };
     }
 
+    function normalizeStateIntegrity(rawObj) {
+      const def = createDefaultState();
+      const src = (rawObj && typeof rawObj === 'object') ? rawObj : {};
+
+      const cleanPets = (Array.isArray(src.pets) ? src.pets : [])
+        .filter(p => p && typeof p === 'object' && p.id && p.name)
+        .map(p => ({
+          id: String(p.id),
+          name: String(p.name),
+          species: String(p.species || 'Kucing'),
+          breed: String(p.breed || ''),
+          gender: String(p.gender || 'Jantan'),
+          dob: isValidDateStr(p.dob) ? p.dob : '',
+          neutered: Boolean(p.neutered),
+          allergies: String(p.allergies || ''),
+          microchip: String(p.microchip || ''),
+          vetName: String(p.vetName || ''),
+          vetPhone: normalizeIndoPhone(p.vetPhone || ''),
+          emoji: String(p.emoji || '🐾'),
+          photo: sanitizeDataUrl(p.photo)
+        }));
+
+      const cleanCaregivers = (Array.isArray(src.caregivers) ? src.caregivers : [])
+        .filter(c => c && typeof c === 'object' && c.id && c.name)
+        .map(c => ({
+          id: String(c.id),
+          name: String(c.name),
+          role: String(c.role || 'Keluarga'),
+          emoji: String(c.emoji || '🧑')
+        }));
+
+      const merged = {
+        ...def,
+        isPro: Boolean(src.isPro),
+        licenseEmail: String(src.licenseEmail || ''),
+        licenseCode: String(src.licenseCode || ''),
+        sellerPinHash: DEFAULT_SELLER_PIN_HASH,
+        checkoutUrl: (typeof src.checkoutUrl === 'string' && /^https?:\/\//i.test(src.checkoutUrl) && src.checkoutUrl !== 'https://lynk.id')
+          ? src.checkoutUrl
+          : DEFAULT_CHECKOUT_URL,
+        monthlyBudget: Math.max(1000, Number(src.monthlyBudget) || 850000),
+        pets: cleanPets.length ? cleanPets : def.pets,
+        caregivers: cleanCaregivers.length ? cleanCaregivers : def.caregivers,
+        weights: Array.isArray(src.weights) ? src.weights.filter(w => w && w.id && w.petId) : [],
+        vaccines: Array.isArray(src.vaccines) ? src.vaccines.filter(v => v && v.id && v.petId) : [],
+        symptoms: Array.isArray(src.symptoms) ? src.symptoms.filter(s => s && s.id && s.petId) : [],
+        expenses: Array.isArray(src.expenses) ? src.expenses.filter(e => e && e.id) : []
+      };
+
+      merged.activePetId = merged.pets.some(p => p.id === src.activePetId)
+        ? src.activePetId
+        : merged.pets[0].id;
+
+      merged.activeCaregiverId = merged.caregivers.some(c => c.id === src.activeCaregiverId)
+        ? src.activeCaregiverId
+        : merged.caregivers[0].id;
+
+      return merged;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createDefaultState();
-        const parsed = JSON.parse(raw);
-        const def = createDefaultState();
-        return {
-          ...def,
-          ...parsed,
-          sellerPinHash: DEFAULT_SELLER_PIN_HASH,
-          checkoutUrl: (!parsed.checkoutUrl || parsed.checkoutUrl === 'https://lynk.id') ? DEFAULT_CHECKOUT_URL : parsed.checkoutUrl,
-          pets: Array.isArray(parsed.pets) && parsed.pets.length ? parsed.pets : def.pets,
-          caregivers: Array.isArray(parsed.caregivers) && parsed.caregivers.length ? parsed.caregivers : def.caregivers,
-          weights: Array.isArray(parsed.weights) ? parsed.weights : [],
-          vaccines: Array.isArray(parsed.vaccines) ? parsed.vaccines : [],
-          symptoms: Array.isArray(parsed.symptoms) ? parsed.symptoms : [],
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
-        };
+        return normalizeStateIntegrity(JSON.parse(raw));
       } catch (err) {
         console.error('Gagal memuat state:', err);
         return createDefaultState();
@@ -549,6 +609,11 @@
     let calDetailFilter = '';
     let calPetFilter = 'current';
     let expensePetFilter = 'ALL_TX';
+    let _tempPetPhotoData = '';
+    let _selectedSymptomTags = [];
+    let _selectedExpensePetId = 'ALL';
+    let _secretTapCount = 0;
+    let _secretTapTimer = null;
 
     function saveState() {
       try {
@@ -574,36 +639,42 @@
         .replace(/'/g, '&#39;');
     }
 
+    /* Aman untuk atribut HTML onclick="fn('${escJsAttr(val)}')" */
+    function escJsAttr(str) {
+      return escHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    }
+
     function formatRupiah(num) {
       const n = Math.round(Number(num) || 0);
       return 'Rp ' + n.toLocaleString('id-ID');
     }
 
     function formatDateIndo(dateStr) {
-      if (!dateStr) return '-';
+      if (!isValidDateStr(dateStr)) return dateStr || '-';
       const parts = dateStr.split('-');
-      if (parts.length !== 3) return dateStr;
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
       return `${parseInt(parts[2], 10)} ${months[mIdx]} ${parts[0]}`;
     }
 
     function getDayNameIndo(dateStr) {
-      if (!dateStr) return '';
+      if (!isValidDateStr(dateStr)) return '';
       const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return '';
       const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
       return days[d.getDay()] || '';
     }
 
     function daysUntil(targetDateStr) {
-      if (!targetDateStr) return 0;
+      if (!isValidDateStr(targetDateStr)) return 0;
       const today = new Date(getRelativeDate(0) + 'T00:00:00');
       const target = new Date(targetDateStr + 'T00:00:00');
+      if (isNaN(target.getTime())) return 0;
       return Math.round((target - today) / (1000 * 60 * 60 * 24));
     }
 
     function calculateAge(dobStr) {
-      if (!dobStr) return 'Umur belum diisi';
+      if (!isValidDateStr(dobStr)) return 'Umur belum diisi';
       const dob = new Date(dobStr + 'T00:00:00');
       const now = new Date();
       if (isNaN(dob.getTime()) || dob > now) return 'Baru lahir';
@@ -646,6 +717,18 @@
     }
 
     function copyTextSafe(text, successMsg = 'Disalin ke clipboard!') {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopyText(text, successMsg);
+        });
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', '');
@@ -783,7 +866,7 @@
       const pills = state.pets.map(p => {
         const isActive = activePet && activePet.id === p.id;
         return `
-          <button onclick="selectActivePet('${p.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold shrink-0 transition ${isActive ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+          <button onclick="selectActivePet('${escJsAttr(p.id)}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold shrink-0 transition ${isActive ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
             <span>${escHtml(p.emoji || '🐾')}</span>
             <span>${escHtml(p.name)}</span>
           </button>
@@ -810,19 +893,20 @@
 
       const petWeights = state.weights
         .filter(w => w.petId === pet.id)
-        .sort((a, b) => b.date.localeCompare(a.date));
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const latestW = petWeights[0];
 
       const activeSymptoms = state.symptoms
         .filter(s => s.petId === pet.id && !s.resolved)
-        .sort((a, b) => b.date.localeCompare(a.date));
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
       const upcomingVaccines = state.vaccines
         .filter(v => v.petId === pet.id && !v.done)
-        .sort((a, b) => (a.nextDate || a.date).localeCompare(b.nextDate || b.date));
+        .sort((a, b) => (a.nextDate || a.date || '').localeCompare(b.nextDate || b.date || ''));
 
-      const avatarHtml = pet.photo
-        ? `<img src="${escHtml(pet.photo)}" alt="${escHtml(pet.name)}" class="w-16 h-16 rounded-2xl object-cover border border-[#E5EAE7] shrink-0" />`
+      const safePhoto = sanitizeDataUrl(pet.photo);
+      const avatarHtml = safePhoto
+        ? `<img src="${escHtml(safePhoto)}" alt="${escHtml(pet.name)}" class="w-16 h-16 rounded-2xl object-cover border border-[#E5EAE7] shrink-0" />`
         : `<div class="w-16 h-16 rounded-2xl bg-[#E6F0ED] flex items-center justify-center text-3xl shrink-0 border border-[#D4E4DF]">${escHtml(pet.emoji || '🐾')}</div>`;
 
       const proActive = isPro();
@@ -846,7 +930,7 @@
                 <div class="text-[11.5px] font-bold text-[#4A7C6F] mt-0.5">${escHtml(pet.gender)} • Umur ${calculateAge(pet.dob)}</div>
               </div>
             </div>
-            <button onclick="openPetFormModal('${pet.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926] shrink-0">
+            <button onclick="openPetFormModal('${escJsAttr(pet.id)}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926] shrink-0">
               ✎ Edit
             </button>
           </div>
@@ -867,10 +951,10 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="openFullHealthCardModal('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px] flex items-center justify-center gap-1.5">
+            <button onclick="openFullHealthCardModal('${escJsAttr(pet.id)}')" class="py-2.5 px-3 rounded-xl bg-[#4A7C6F] text-white font-bold text-[12px] flex items-center justify-center gap-1.5">
               <span>🪪</span><span>Lihat Kartu Penuh</span>
             </button>
-            <button onclick="shareHealthCardToVet('${pet.id}')" class="py-2.5 px-3 rounded-xl bg-[#E6F0ED] text-[#376156] font-bold text-[12px] flex items-center justify-center gap-1.5">
+            <button onclick="shareHealthCardToVet('${escJsAttr(pet.id)}')" class="py-2.5 px-3 rounded-xl bg-[#E6F0ED] text-[#376156] font-bold text-[12px] flex items-center justify-center gap-1.5">
               <span>💬</span><span>Bagikan ke Vet</span>
             </button>
           </div>
@@ -914,7 +998,7 @@
                   <span class="px-2 py-0.5 rounded-lg bg-white/90 border border-[#E5EAE7]">🚨 Checklist IGD</span>
                 </div>
               </div>
-              <span class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11px] font-extrabold shrink-0 self-center shadow-2xs">
+              <span class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11px] font-extrabold shrink-0 self-center shadow-xs">
                 Lihat ›
               </span>
             </div>
@@ -938,7 +1022,7 @@
                   <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(s.date)} • Dicatat ${escHtml(s.by || 'Saya')}</div>
                   ${s.notes ? `<div class="text-[11.5px] text-[#1F2926] mt-1">${escHtml(s.notes)}</div>` : ''}
                 </div>
-                <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE2DF] text-[#376156] text-[11px] font-bold shrink-0">
+                <button onclick="toggleSymptomResolved('${escJsAttr(s.id)}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE2DF] text-[#376156] text-[11px] font-bold shrink-0">
                   ✓ Sembuh
                 </button>
               </div>
@@ -968,7 +1052,7 @@
                   </div>
                   <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(targetDate)} • <span class="font-bold px-1.5 py-0.5 rounded-md ${badgeCls}">${badgeTxt}</span></div>
                 </div>
-                <button onclick="toggleVaccineDone('${v.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] hover:bg-[#E6F0ED] text-[#376156] text-[11px] font-bold shrink-0">
+                <button onclick="toggleVaccineDone('${escJsAttr(v.id)}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] hover:bg-[#E6F0ED] text-[#376156] text-[11px] font-bold shrink-0">
                   ✓ Selesai
                 </button>
               </div>
@@ -1030,11 +1114,11 @@
       if (healthSubTab === 'berat') {
         const list = state.weights
           .filter(w => w.petId === pet.id)
-          .sort((a, b) => a.date.localeCompare(b.date));
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
         let chartSvg = `<div class="text-[12px] text-[#667570] py-6 text-center">Belum ada data berat badan. Ketuk <b>+ Catat Berat</b> untuk mulai.</div>`;
         if (list.length >= 1) {
-          const vals = list.map(x => Number(x.weight));
+          const vals = list.map(x => Number(x.weight) || 0);
           const minV = Math.max(0, Math.min(...vals) - 0.3);
           const maxV = Math.max(...vals) + 0.3;
           const span = Math.max(0.2, maxV - minV);
@@ -1047,7 +1131,7 @@
             const x = list.length === 1
               ? W / 2
               : padX + (idx / (list.length - 1)) * (W - padX * 2);
-            const y = H - padY - ((Number(item.weight) - minV) / span) * (H - padY * 2);
+            const y = H - padY - (((Number(item.weight) || 0) - minV) / span) * (H - padY * 2);
             return { x, y, w: item.weight, date: formatDateIndo(item.date) };
           });
 
@@ -1084,7 +1168,7 @@
                   <div class="text-[13px] font-extrabold text-[#1F2926]">${w.weight} kg <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#E6F0ED] text-[#376156] ml-1">${escHtml(w.condition || 'Ideal')}</span></div>
                   <div class="text-[11px] text-[#667570] mt-0.5">${formatDateIndo(w.date)} • Oleh ${escHtml(w.by || 'Saya')}</div>
                 </div>
-                <button onclick="deleteRecord('weights', '${w.id}')" class="text-[11px] font-bold text-[#B93838] px-2 py-1">Hapus</button>
+                <button onclick="deleteRecord('weights', '${escJsAttr(w.id)}')" class="text-[11px] font-bold text-[#B93838] px-2 py-1">Hapus</button>
               </div>
             `).join('') : `<div class="text-[12px] text-[#667570]">Belum ada catatan berat badan.</div>`}
           </div>
@@ -1093,7 +1177,7 @@
         const isObat = healthSubTab === 'obat';
         const items = state.vaccines
           .filter(v => v.petId === pet.id && (isObat ? v.category === 'obat' : v.category !== 'obat'))
-          .sort((a, b) => (a.nextDate || a.date).localeCompare(b.nextDate || b.date));
+          .sort((a, b) => (a.nextDate || a.date || '').localeCompare(b.nextDate || b.date || ''));
 
         bodyHtml = `
           <div class="flex items-center justify-between mb-2.5">
@@ -1116,10 +1200,10 @@
                   ${v.nextDate ? `<div class="text-[11.5px] font-bold text-[#4A7C6F] mt-0.5">Jadwal Berikutnya: ${formatDateIndo(v.nextDate)}</div>` : ''}
                 </div>
                 <div class="flex flex-col gap-1 shrink-0">
-                  <button onclick="toggleVaccineDone('${v.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
+                  <button onclick="toggleVaccineDone('${escJsAttr(v.id)}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
                     ${v.done ? '↺ Ulang' : '✓ Selesai'}
                   </button>
-                  <button onclick="deleteRecord('vaccines', '${v.id}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
+                  <button onclick="deleteRecord('vaccines', '${escJsAttr(v.id)}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
                 </div>
               </div>
             </div>
@@ -1130,7 +1214,7 @@
       } else if (healthSubTab === 'keluhan') {
         const list = state.symptoms
           .filter(s => s.petId === pet.id)
-          .sort((a, b) => b.date.localeCompare(a.date));
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
         bodyHtml = `
           <div class="flex items-center justify-between mb-2.5">
@@ -1151,10 +1235,10 @@
                   ${s.notes ? `<div class="text-[12px] text-[#1F2926] mt-1.5 leading-relaxed">${escHtml(s.notes)}</div>` : ''}
                 </div>
                 <div class="flex flex-col gap-1 shrink-0">
-                  <button onclick="toggleSymptomResolved('${s.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
+                  <button onclick="toggleSymptomResolved('${escJsAttr(s.id)}')" class="px-2.5 py-1.5 rounded-xl bg-[#F6F8F6] text-[#376156] text-[11px] font-bold">
                     ${s.resolved ? '↺ Pantau' : '✓ Sembuh'}
                   </button>
-                  <button onclick="deleteRecord('symptoms', '${s.id}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
+                  <button onclick="deleteRecord('symptoms', '${escJsAttr(s.id)}')" class="text-[10.5px] font-bold text-[#B93838] text-center py-0.5">Hapus</button>
                 </div>
               </div>
             </div>
@@ -1277,7 +1361,10 @@
 
     function renderKalender() {
       const activePet = getActivePet();
-      const isAllPets = calPetFilter === 'all';
+      const isAllPets = calPetFilter === 'all' && state.pets.length > 1;
+      if (calPetFilter === 'all' && state.pets.length <= 1) {
+        calPetFilter = 'current';
+      }
       const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
       const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
       const firstDayIdx = new Date(calYear, calMonth, 1).getDay();
@@ -1296,16 +1383,28 @@
         const evCat = v.category === 'obat' ? 'obat' : 'vaksin';
         if (calCategoryFilter !== 'semua' && calCategoryFilter !== evCat) return;
         const petObj = state.pets.find(p => p.id === v.petId);
-        const evDate = v.done ? v.date : (v.nextDate || v.date);
-        addEvent(evDate, {
-          type: evCat,
-          id: v.id,
-          petName: petObj?.name || 'Anabul',
-          petEmoji: petObj?.emoji || '🐾',
-          title: v.title,
-          sub: v.done ? `Selesai • ${v.clinic || 'Rumah'}` : `Terjadwal • ${v.clinic || 'Rumah'}`,
-          done: v.done
-        });
+        if (v.done) {
+          addEvent(v.date, {
+            type: evCat,
+            id: v.id,
+            petName: petObj?.name || 'Anabul',
+            petEmoji: petObj?.emoji || '🐾',
+            title: v.title,
+            sub: `Selesai • ${v.clinic || 'Rumah'}`,
+            done: true
+          });
+        } else {
+          const evDate = v.nextDate || v.date;
+          addEvent(evDate, {
+            type: evCat,
+            id: v.id,
+            petName: petObj?.name || 'Anabul',
+            petEmoji: petObj?.emoji || '🐾',
+            title: v.title,
+            sub: `Terjadwal • ${v.clinic || 'Rumah'}`,
+            done: false
+          });
+        }
       });
 
       state.symptoms.forEach(s => {
@@ -1360,7 +1459,7 @@
           ${state.pets.map(p => {
             const act = !isAllPets && activePet && activePet.id === p.id;
             return `
-              <button onclick="setCalendarPetFilter('${p.id}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${act ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+              <button onclick="setCalendarPetFilter('${escJsAttr(p.id)}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${act ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
                 <span>${escHtml(p.emoji || '🐾')}</span>
                 <span>${escHtml(p.name)}</span>
               </button>
@@ -1385,7 +1484,7 @@
             ${SYMPTOM_TAGS.map(tag => {
               const activeTag = calDetailFilter === tag;
               return `
-                <button onclick="setCalendarDetailFilter('${escHtml(tag)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${activeTag ? 'bg-[#D97757] text-white' : 'bg-white border border-[#DCE2DF] text-[#1F2926]'}">
+                <button onclick="setCalendarDetailFilter('${escJsAttr(tag)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${activeTag ? 'bg-[#D97757] text-white' : 'bg-white border border-[#DCE2DF] text-[#1F2926]'}">
                   ${escHtml(tag)} ${!isPro() ? '👑' : ''}
                 </button>
               `;
@@ -1423,7 +1522,7 @@
               <div class="text-[13px] font-extrabold text-[#1F2926]">${getDayNameIndo(selectedCalDate)}, ${formatDateIndo(selectedCalDate)}</div>
               <div class="text-[11px] text-[#667570]">${selEvents.length ? `${selEvents.length} agenda / catatan` : 'Tidak ada jadwal pada tanggal ini'}</div>
             </div>
-            <button onclick="openSymptomModal('${selectedCalDate}')" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold shrink-0">
+            <button onclick="openSymptomModal('${escJsAttr(selectedCalDate)}')" class="px-3 py-1.5 rounded-xl bg-[#4A7C6F] text-white text-[11.5px] font-bold shrink-0">
               + Catat
             </button>
           </div>
@@ -1438,8 +1537,8 @@
                   <div class="text-[11px] text-[#667570] mt-0.5">${escHtml(ev.sub)}</div>
                 </div>
                 ${ev.type === 'keluhan'
-                  ? `<button onclick="toggleSymptomResolved('${ev.id}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.resolved ? '↺ Pantau' : '✓ Sembuh'}</button>`
-                  : `<button onclick="toggleVaccineDone('${ev.id}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.done ? '↺ Ulang' : '✓ Selesai'}</button>`
+                  ? `<button onclick="toggleSymptomResolved('${escJsAttr(ev.id)}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.resolved ? '↺ Pantau' : '✓ Sembuh'}</button>`
+                  : `<button onclick="toggleVaccineDone('${escJsAttr(ev.id)}')" class="px-2.5 py-1 rounded-xl bg-white border border-[#DCE2DF] text-[10.5px] font-bold text-[#376156] shrink-0">${ev.done ? '↺ Ulang' : '✓ Selesai'}</button>`
                 }
               </div>
             `;
@@ -1450,6 +1549,9 @@
       `;
     }
 
+    /* =========================================================================
+       7. TAB 4: PENGELUARAN / BIAYA ANABUL
+       ========================================================================= */
     function renderPengeluaran() {
       const ym = getRelativeDate(0).slice(0, 7);
       const petCount = Math.max(1, state.pets.length);
@@ -1467,12 +1569,12 @@
       let totalSpent = 0;
 
       if (isAllFilter) {
-        displayItems = [...monthExps].sort((a, b) => b.date.localeCompare(a.date));
+        displayItems = [...monthExps].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         totalSpent = displayItems.reduce((sum, e) => sum + Number(e.amount || 0), 0);
       } else {
         displayItems = monthExps
           .filter(e => e.petId === expensePetFilter || e.petId === 'ALL')
-          .sort((a, b) => b.date.localeCompare(a.date));
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         totalSpent = displayItems.reduce((sum, e) => {
           const amt = Number(e.amount || 0);
           return sum + (e.petId === 'ALL' ? amt / petCount : amt);
@@ -1509,7 +1611,7 @@
             Semua
           </button>
           ${state.pets.map(p => `
-            <button onclick="setExpensePetFilter('${p.id}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${expensePetFilter === p.id ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
+            <button onclick="setExpensePetFilter('${escJsAttr(p.id)}')" class="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-bold shrink-0 ${expensePetFilter === p.id ? 'bg-[#4A7C6F] text-white shadow-xs' : 'bg-white border border-[#E5EAE7] text-[#1F2926]'}">
               <span>${escHtml(p.emoji || '🐾')}</span>
               <span>${escHtml(p.name)}</span>
             </button>
@@ -1586,7 +1688,7 @@
                 <div class="text-right shrink-0">
                   <div class="text-[12.5px] font-extrabold text-[#1F2926]">${formatRupiah(shareAmt)}</div>
                   ${(!isAllFilter && isShared && petCount > 1) ? `<div class="text-[10px] text-[#667570]">Total ${formatRupiah(e.amount)}</div>` : ''}
-                  <button onclick="deleteRecord('expenses', '${e.id}')" class="text-[10.5px] font-bold text-[#B93838] mt-0.5">Hapus</button>
+                  <button onclick="deleteRecord('expenses', '${escJsAttr(e.id)}')" class="text-[10.5px] font-bold text-[#B93838] mt-0.5">Hapus</button>
                 </div>
               </div>
             `;
@@ -1608,11 +1710,10 @@
     }
 
     /* =========================================================================
-       8. TAB 5: KELUARGA & PENGATURAN (TANPA BUNDEL SISTEM)
+       8. TAB 5: KELUARGA & PENGATURAN
        ========================================================================= */
     function renderKeluarga() {
       const proActive = isPro();
-      const activeCg = getActiveCaregiver();
 
       return `
         <!-- Status Lisensi AnabulKu -->
@@ -1653,23 +1754,23 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openPetFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926]">Edit</button>
-                ${state.pets.length > 1 ? `<button onclick="deletePetProfile('${p.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-[#B93838]">Hapus</button>` : ''}
+                <button onclick="openPetFormModal('${escJsAttr(p.id)}')" class="px-2.5 py-1 rounded-lg bg-[#F6F8F6] text-[11px] font-bold text-[#1F2926]">Edit</button>
+                ${state.pets.length > 1 ? `<button onclick="deletePetProfile('${escJsAttr(p.id)}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-[#B93838]">Hapus</button>` : ''}
               </div>
             </div>
           `).join('')}
         </div>
 
-        <!-- Keluarga & Pengasuh -->
+        <!-- Keluarga & Pengasuh (Fokus Manajemen Tambah & Hapus) -->
         <div class="ios-card p-4 mb-3">
-          <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center justify-between mb-1">
             <h3 class="text-[13.5px] font-extrabold text-[#1F2926]">👨‍👩‍👧 Keluarga & Pengasuh</h3>
             <button onclick="openAddCaregiverModal()" class="px-3 py-1.5 rounded-xl bg-[#E6F0ED] text-[#376156] text-[11.5px] font-bold">
               + Anggota ${!proActive && state.caregivers.length >= 2 ? '👑' : ''}
             </button>
           </div>
+          <p class="text-[11px] text-[#667570] mb-2">Ganti penginput aktif kapan saja lewat tombol <b>Saya ▾</b> di pojok kanan atas.</p>
           ${state.caregivers.map(cg => {
-            const isCurr = activeCg && activeCg.id === cg.id;
             return `
               <div class="flex items-center justify-between py-2.5 border-b border-gray-100 last:border-none">
                 <div class="flex items-center gap-2.5">
@@ -1680,10 +1781,10 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="switchActiveCaregiver('${cg.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurr ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926]'}">
-                    ${isCurr ? '✓ Aktif' : 'Pilih'}
-                  </button>
-                  ${state.caregivers.length > 1 ? `<button onclick="removeCaregiver('${cg.id}')" class="text-[11px] font-bold text-[#B93838] px-1.5">Hapus</button>` : ''}
+                  ${state.caregivers.length > 1
+                    ? `<button onclick="removeCaregiver('${escJsAttr(cg.id)}')" class="px-2.5 py-1 rounded-lg bg-[#FDECEC] text-[11px] font-bold text-[#B93838]">🗑️ Hapus</button>`
+                    : `<span class="text-[10.5px] font-bold text-[#667570]">Utama</span>`
+                  }
                 </div>
               </div>
             `;
@@ -1731,7 +1832,7 @@
         </div>
         <div class="space-y-2 mb-3">
           ${state.caregivers.map(cg => `
-            <button onclick="switchActiveCaregiver('${cg.id}')" class="w-full p-3 rounded-2xl flex items-center justify-between ${activeCg.id === cg.id ? 'bg-[#E6F0ED] border border-[#4A7C6F]' : 'bg-[#F6F8F6]'}">
+            <button onclick="switchActiveCaregiver('${escJsAttr(cg.id)}')" class="w-full p-3 rounded-2xl flex items-center justify-between ${activeCg.id === cg.id ? 'bg-[#E6F0ED] border border-[#4A7C6F]' : 'bg-[#F6F8F6]'}">
               <div class="flex items-center gap-2.5">
                 <span class="text-xl">${escHtml(cg.emoji || '🧑')}</span>
                 <div class="text-left">
@@ -1808,17 +1909,24 @@
 
     function removeCaregiver(cgId) {
       if (state.caregivers.length <= 1) return;
-      state.caregivers = state.caregivers.filter(c => c.id !== cgId);
-      if (state.activeCaregiverId === cgId) {
-        state.activeCaregiverId = state.caregivers[0].id;
-      }
-      saveState();
-      renderCurrentTab();
-      showToast('Anggota dihapus.');
+      const target = state.caregivers.find(c => c.id === cgId);
+      openConfirmModal(
+        `Hapus ${target?.name || 'Anggota'}?`,
+        'Anggota akan dihapus dari daftar keluarga. Catatan riwayat lama tetap tersimpan.',
+        'Hapus Anggota',
+        () => {
+          state.caregivers = state.caregivers.filter(c => c.id !== cgId);
+          if (state.activeCaregiverId === cgId) {
+            state.activeCaregiverId = state.caregivers[0].id;
+          }
+          saveState();
+          renderCurrentTab();
+          showToast('Anggota dihapus.');
+        }
+      );
     }
 
     /* Profil Anabul (Tambah / Edit + Upload & Kompresi Foto) */
-    let _tempPetPhotoData = '';
     function openPetFormModal(editPetId = '') {
       const isEdit = Boolean(editPetId);
       if (!isEdit && !isPro() && state.pets.length >= 1) {
@@ -1843,7 +1951,8 @@
             photo: ''
           };
 
-      _tempPetPhotoData = pet.photo || '';
+      if (!pet) return;
+      _tempPetPhotoData = sanitizeDataUrl(pet.photo || '');
 
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -1875,7 +1984,7 @@
             </div>
             <div>
               <label class="block font-bold text-[#667570] mb-1">Ikon</label>
-              <select id="petEmojiInp" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
+              <select id="petEmojiInp" onchange="onPetEmojiPreviewChange()" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] bg-white">
                 ${['🐱', '🐈', '🐈‍⬛', '🐶', '🐕', '🐩', '🐰', '🐹', '🦜'].map(em => `<option value="${em}" ${pet.emoji === em ? 'selected' : ''}>${em}</option>`).join('')}
               </select>
             </div>
@@ -1935,11 +2044,18 @@
             </div>
           </div>
 
-          <button onclick="savePetProfile('${editPetId}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+          <button onclick="savePetProfile('${escJsAttr(editPetId)}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
             ${isEdit ? 'Simpan Perubahan' : 'Simpan Profil Anabul'}
           </button>
         </div>
       `);
+    }
+
+    function onPetEmojiPreviewChange() {
+      if (_tempPetPhotoData) return;
+      const em = document.getElementById('petEmojiInp')?.value || '🐱';
+      const box = document.getElementById('petPhotoPreviewBox');
+      if (box) box.textContent = em;
     }
 
     function handlePetPhotoUpload(event) {
@@ -1959,9 +2075,9 @@
           const sx = (img.width - minSide) / 2;
           const sy = (img.height - minSide) / 2;
           ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-          _tempPetPhotoData = canvas.toDataURL('image/jpeg', 0.75);
+          _tempPetPhotoData = sanitizeDataUrl(canvas.toDataURL('image/jpeg', 0.75));
           const box = document.getElementById('petPhotoPreviewBox');
-          if (box) box.innerHTML = `<img src="${_tempPetPhotoData}" class="w-full h-full object-cover" />`;
+          if (box && _tempPetPhotoData) box.innerHTML = `<img src="${_tempPetPhotoData}" class="w-full h-full object-cover" />`;
           const clearBtn = document.getElementById('clearPetPhotoBtn');
           if (clearBtn) clearBtn.classList.remove('hidden');
           if (inputEl) inputEl.value = '';
@@ -2002,7 +2118,7 @@
         microchip: (document.getElementById('petChipInp')?.value || '').trim(),
         vetName: (document.getElementById('petVetNameInp')?.value || '').trim(),
         vetPhone: normalizeIndoPhone(document.getElementById('petVetPhoneInp')?.value || ''),
-        photo: _tempPetPhotoData
+        photo: sanitizeDataUrl(_tempPetPhotoData)
       };
 
       if (editPetId) {
@@ -2047,8 +2163,9 @@
       if (!pet) return;
       const latestW = state.weights
         .filter(w => w.petId === pet.id)
-        .sort((a, b) => b.date.localeCompare(a.date))[0];
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
       const vaxList = state.vaccines.filter(v => v.petId === pet.id);
+      const safePhoto = sanitizeDataUrl(pet.photo);
 
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -2060,7 +2177,7 @@
         <div class="oat-card p-4 mb-3 space-y-2.5 text-[12.5px]">
           <div class="flex items-center gap-3 pb-2.5 border-b border-[#EAE4DB]">
             <div class="w-14 h-14 rounded-2xl bg-[#E6F0ED] flex items-center justify-center text-3xl overflow-hidden">
-              ${pet.photo ? `<img src="${escHtml(pet.photo)}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐾')}
+              ${safePhoto ? `<img src="${escHtml(safePhoto)}" class="w-full h-full object-cover" />` : escHtml(pet.emoji || '🐾')}
             </div>
             <div>
               <div class="text-[17px] font-extrabold text-[#1F2926]">${escHtml(pet.name)}</div>
@@ -2088,7 +2205,7 @@
           </div>
         </div>
 
-        <button onclick="shareHealthCardToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
+        <button onclick="shareHealthCardToVet('${escJsAttr(pet.id)}')" class="w-full py-3 rounded-2xl bg-[#4A7C6F] text-white font-bold text-[13px]">
           💬 Kirim Kartu Medis ke WhatsApp Vet
         </button>
       `);
@@ -2099,7 +2216,7 @@
       if (!pet) return;
       const latestW = state.weights
         .filter(w => w.petId === pet.id)
-        .sort((a, b) => b.date.localeCompare(a.date))[0];
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
       const vaxLines = state.vaccines
         .filter(v => v.petId === pet.id)
         .map(v => `• ${v.title} (${v.done ? 'Selesai ' + formatDateIndo(v.date) : 'Jadwal ' + formatDateIndo(v.nextDate || v.date)})`);
@@ -2126,6 +2243,7 @@
     /* Input Berat Badan */
     function openWeightModal() {
       const pet = getActivePet();
+      if (!pet) return;
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
         <div class="flex items-center justify-between mb-3">
@@ -2158,10 +2276,11 @@
 
     function saveWeightEntry() {
       const pet = getActivePet();
+      if (!pet) return;
       const val = parseFloat(document.getElementById('weightValInp')?.value);
       const date = document.getElementById('weightDateInp')?.value || getRelativeDate(0);
       const condition = document.getElementById('weightCondInp')?.value || 'Ideal';
-      if (!val || val <= 0) {
+      if (!val || val <= 0 || val > 200) {
         showToast('Masukkan berat badan yang valid.');
         return;
       }
@@ -2182,6 +2301,7 @@
     /* Input Vaksin & Obat */
     function openVaccineModal(defaultCat = 'vaksin') {
       const pet = getActivePet();
+      if (!pet) return;
       const nextDays = defaultCat === 'obat' ? 90 : 365;
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -2234,6 +2354,7 @@
 
     function saveVaccineEntry() {
       const pet = getActivePet();
+      if (!pet) return;
       const category = document.getElementById('vaxCatInp')?.value || 'vaksin';
       const title = (document.getElementById('vaxTitleInp')?.value || '').trim();
       const date = document.getElementById('vaxDateInp')?.value || getRelativeDate(0);
@@ -2257,7 +2378,13 @@
         done,
         by: getActiveCaregiver().name
       });
-      if (nextDate) selectedCalDate = nextDate;
+      const focusDate = done ? date : (nextDate || date);
+      if (isValidDateStr(focusDate)) {
+        selectedCalDate = focusDate;
+        const parts = focusDate.split('-');
+        calYear = parseInt(parts[0], 10);
+        calMonth = parseInt(parts[1], 10) - 1;
+      }
       saveState();
       closeModal();
       renderCurrentTab();
@@ -2274,11 +2401,11 @@
     }
 
     /* Input Keluhan / Gejala */
-    let _selectedSymptomTags = [];
     function openSymptomModal(defaultDate = '') {
       const pet = getActivePet();
+      if (!pet) return;
       _selectedSymptomTags = [];
-      const useDate = defaultDate || getRelativeDate(0);
+      const useDate = isValidDateStr(defaultDate) ? defaultDate : getRelativeDate(0);
 
       openModal(`
         <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3"></div>
@@ -2291,7 +2418,7 @@
             <label class="block font-bold text-[#667570] mb-1.5">Pilih Gejala (Bisa lebih dari 1)</label>
             <div class="flex flex-wrap gap-1.5">
               ${SYMPTOM_TAGS.map(tag => `
-                <button type="button" onclick="toggleSymptomTagChip(this, '${escHtml(tag)}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]">
+                <button type="button" onclick="toggleSymptomTagChip(this, '${escJsAttr(tag)}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]">
                   ${escHtml(tag)}
                 </button>
               `).join('')}
@@ -2333,6 +2460,7 @@
 
     function saveSymptomEntry() {
       const pet = getActivePet();
+      if (!pet) return;
       const date = document.getElementById('symDateInp')?.value || getRelativeDate(0);
       const severity = document.getElementById('symSevInp')?.value || 'Ringan';
       const notes = (document.getElementById('symNotesInp')?.value || '').trim();
@@ -2352,7 +2480,12 @@
         resolved: false,
         by: getActiveCaregiver().name
       });
-      selectedCalDate = date;
+      if (isValidDateStr(date)) {
+        selectedCalDate = date;
+        const parts = date.split('-');
+        calYear = parseInt(parts[0], 10);
+        calMonth = parseInt(parts[1], 10) - 1;
+      }
       saveState();
       closeModal();
       renderCurrentTab();
@@ -2369,7 +2502,6 @@
     }
 
     /* Input Pengeluaran / Biaya (+ Opsi Belanja Bersama Semua Anabul) */
-    let _selectedExpensePetId = 'ALL';
     function openExpenseModal() {
       const activePet = getActivePet();
       _selectedExpensePetId = state.pets.length > 1 ? 'ALL' : (activePet?.id || 'ALL');
@@ -2388,7 +2520,7 @@
                 🐾 Semua Anabul (Bersama)
               </button>
               ${state.pets.map(p => `
-                <button type="button" data-pet-id="${p.id}" onclick="selectExpenseTargetPet('${p.id}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold ${_selectedExpensePetId === p.id ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]'}">
+                <button type="button" data-pet-id="${escHtml(p.id)}" onclick="selectExpenseTargetPet('${escJsAttr(p.id)}')" class="px-3 py-1.5 rounded-full text-[11.5px] font-bold ${_selectedExpensePetId === p.id ? 'bg-[#4A7C6F] text-white' : 'bg-[#F6F8F6] text-[#1F2926] border border-[#DCE2DF]'}">
                   ${escHtml(p.emoji || '🐾')} ${escHtml(p.name)}
                 </button>
               `).join('')}
@@ -2546,8 +2678,6 @@
     }
 
     /* Gerbang Rahasia Penjual: Ketuk judul header "AnabulKu" 5x */
-    let _secretTapCount = 0;
-    let _secretTapTimer = null;
     function handleSecretSellerTap() {
       _secretTapCount += 1;
       clearTimeout(_secretTapTimer);
@@ -2744,6 +2874,7 @@
         return;
       }
       const pet = getActivePet();
+      if (!pet) return;
       const redFlags = [
         'Sesak napas, napas terengah lewat mulut, atau gusi pucat/kebiruan',
         'Muntah atau diare berulang (>3x dalam 12 jam) atau disertai darah',
@@ -2770,7 +2901,7 @@
           <label class="block font-bold text-[#667570] mb-1">No. WhatsApp Klinik / Dokter Vet (628...)</label>
           <input id="emergencyVetPhoneInp" type="tel" value="${escHtml(pet.vetPhone || '')}" placeholder="628123456789 (kosongkan untuk pilih kontak di WA)" class="w-full px-3 py-2 rounded-xl border border-[#DCE2DF] text-[12.5px]" />
         </div>
-        <button onclick="sendEmergencyChecklistToVet('${pet.id}')" class="w-full py-3 rounded-2xl bg-[#B93838] text-white font-bold text-[13px]">
+        <button onclick="sendEmergencyChecklistToVet('${escJsAttr(pet.id)}')" class="w-full py-3 rounded-2xl bg-[#B93838] text-white font-bold text-[13px]">
           💬 Kirim Gejala & Kartu Darurat ke WA Vet
         </button>
       `);
@@ -2797,7 +2928,7 @@
 
       const latestW = state.weights
         .filter(w => w.petId === pet.id)
-        .sort((a, b) => b.date.localeCompare(a.date))[0];
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
 
       const activeSymNotes = state.symptoms
         .filter(s => s.petId === pet.id && !s.resolved)
@@ -2860,10 +2991,10 @@
 
     function recalcPetBudget() {
       const inpEl = document.getElementById('calcPetCnt');
-      let cnt = Number(inpEl?.value);
-      if (!cnt || cnt < 1) {
-        cnt = 1;
-        if (inpEl && inpEl.value !== '') inpEl.value = '1';
+      const parsedCnt = Number(inpEl?.value);
+      let cnt = 1;
+      if (!isNaN(parsedCnt) && parsedCnt >= 1) {
+        cnt = Math.floor(parsedCnt);
       }
       const tier = document.getElementById('calcTier')?.value || 'standar';
       const perPetMonthly = tier === 'hemat' ? 350000 : tier === 'premium' ? 950000 : 600000;
@@ -2906,8 +3037,10 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = `AnabulKu-Backup-${getRelativeDate(0)}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('File Backup & Sync JSON diunduh!');
     }
 
@@ -2960,19 +3093,28 @@
             checkoutUrl: state.checkoutUrl
           };
           if (mode === 'replace') {
-            state = { ...createDefaultState(), ...incoming, ...preservedLicense };
+            state = normalizeStateIntegrity({ ...incoming, ...preservedLicense });
+            expensePetFilter = 'ALL_TX';
+            calPetFilter = 'current';
           } else {
             const mergeById = (curr, inc) => {
               const map = new Map(curr.map(item => [item.id, item]));
-              (inc || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+              (inc || []).forEach(item => {
+                if (item && item.id) map.set(item.id, item);
+              });
               return Array.from(map.values());
             };
-            state.pets = mergeById(state.pets, incoming.pets);
-            state.caregivers = mergeById(state.caregivers, incoming.caregivers);
-            state.weights = mergeById(state.weights, incoming.weights);
-            state.vaccines = mergeById(state.vaccines, incoming.vaccines);
-            state.symptoms = mergeById(state.symptoms, incoming.symptoms);
-            state.expenses = mergeById(state.expenses, incoming.expenses);
+            const mergedRaw = {
+              ...state,
+              pets: mergeById(state.pets, incoming.pets),
+              caregivers: mergeById(state.caregivers, incoming.caregivers),
+              weights: mergeById(state.weights, incoming.weights),
+              vaccines: mergeById(state.vaccines, incoming.vaccines),
+              symptoms: mergeById(state.symptoms, incoming.symptoms),
+              expenses: mergeById(state.expenses, incoming.expenses),
+              ...preservedLicense
+            };
+            state = normalizeStateIntegrity(mergedRaw);
           }
           saveState();
           closeModal();
@@ -2987,6 +3129,7 @@
 
     function copyWhatsAppSummary() {
       const pet = getActivePet();
+      if (!pet) return;
       const ym = getRelativeDate(0).slice(0, 7);
       const monthExps = state.expenses.filter(e => e.date && e.date.startsWith(ym));
       const spentTotal = monthExps.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -3012,14 +3155,16 @@
           cleanCell(e.by || 'Saya')
         ]);
       });
-      const csv = rows.map(r => r.join(',')).join('\n');
+      const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `Pengeluaran-AnabulKu-${getRelativeDate(0)}.csv`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Laporan CSV diunduh!');
     }
 
